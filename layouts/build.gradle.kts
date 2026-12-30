@@ -24,6 +24,7 @@ dependencies {
     api(project(":design"))
     api(project(":gestures"))
     api(project(":widgets"))
+    implementation(libs.activity.compose)
     testImplementation(libs.compose.test.junit4)
     debugImplementation(libs.compose.test.manifest)
     testImplementation(libs.junit)

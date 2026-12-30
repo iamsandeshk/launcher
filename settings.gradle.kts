@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "UXLauncher"
-include(":core", ":design", ":gestures", ":widgets", ":search", ":ai")
+include(":core", ":design", ":gestures", ":widgets", ":search", ":ai", ":layouts")

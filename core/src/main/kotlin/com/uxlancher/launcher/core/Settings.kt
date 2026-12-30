@@ -39,7 +39,6 @@ data class LauncherSettings(
     val dockCount: Int = 4,
     val layoutLocked: Boolean = false,
     val transition: PageTransition = PageTransition.SLIDE,
-    val infiniteScroll: Boolean = false,
     // Icons
     val iconPack: String = "",
     val iconShape: IconShape = IconShape.CIRCLE,

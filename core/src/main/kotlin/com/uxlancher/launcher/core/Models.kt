@@ -56,8 +56,6 @@ data class GridRect(val x: Int, val y: Int, val w: Int = 1, val h: Int = 1) {
     fun inside(cols: Int, rows: Int) = x >= 0 && y >= 0 && w > 0 && h > 0 && right <= cols && bottom <= rows
 }
 
-data class DrawerOrder(val hidden: Set<AppKey>)
-
 enum class DrawerLayout(val title: String) {
     APP_LIBRARY("App Library"), A_Z("A–Z list"), VERTICAL("Vertical grid"), PAGED("Paged grid"),
     BUBBLES("Bubble cloud"), HOME_ONLY("Home Screen only"),
