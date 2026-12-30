@@ -66,7 +66,7 @@ class WeatherRepository(
             _state.value = w
             runCatching { file.writeText(LauncherJson.encodeToString(Weather.serializer(), w)) }
             return true
-        } catch (e: java.io.IOException) { return false } catch (e: IllegalArgumentException) { return false } finally { lock.unlock() }
+        } catch (e: java.io.IOException) { return false } catch (e: IllegalArgumentException) { android.util.Log.w("WeatherRepository", "Unexpected reply", e); return false } finally { lock.unlock() }
     }
 
     suspend fun findCity(q: String): List<City> = runCatching {
