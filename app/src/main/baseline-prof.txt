@@ -1,4 +1,0 @@
-# Hand-written start: compile the launcher's own code ahead of time. Compose, Room and the other libraries bring their own rules.
-# `./gradlew :app:generateBaselineProfile` adds measured rules under src/<variant>/generated/baselineProfiles.
-HSPLcom/uxlancher/launcher/**->**(**)**
-Lcom/uxlancher/launcher/**;

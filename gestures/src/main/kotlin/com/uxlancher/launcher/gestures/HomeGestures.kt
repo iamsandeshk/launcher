@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import com.uxlancher.launcher.core.LauncherGesture
 import kotlin.math.abs
 
@@ -50,9 +51,10 @@ object GestureClassifier {
 /** Swipes and pinches which start anywhere on home, including on top of icons. */
 fun Modifier.homeGestures(key: Any?, cb: HomeGestureCallbacks): Modifier = pointerInput(key) {
     awaitEachGesture {
-        awaitFirstDown(requireUnconsumed = false)
+        val first = awaitFirstDown(requireUnconsumed = false)
         val slop = viewConfiguration.touchSlop
-        val velocity = VelocityTracker()
+        // Includes the positions Android bundles into one event when a phone is busy; without them a quick flick has no speed.
+        val velocity = VelocityTracker().apply { addPointerInputChange(first) }
         var pan = Offset.Zero
         var zoom = 1f
         var maxFingers = 1
@@ -60,13 +62,13 @@ fun Modifier.homeGestures(key: Any?, cb: HomeGestureCallbacks): Modifier = point
         var decided = false
         while (true) {
             val e = awaitPointerEvent()
+            e.changes.firstOrNull { it.id == first.id }?.let(velocity::addPointerInputChange)
             val pressed = e.changes.filter { it.pressed && it.previousPressed }
             if (e.changes.none { it.pressed }) break
             if (!decided && e.changes.any { it.isConsumed }) { decided = true }
             if (pressed.isEmpty()) continue
             maxFingers = maxOf(maxFingers, e.changes.count { it.pressed })
             val delta = e.calculateCentroid(true).let { now -> val prev = e.calculateCentroid(false); if (now == Offset.Unspecified || prev == Offset.Unspecified) Offset.Zero else now - prev }
-            velocity.addPosition(e.changes[0].uptimeMillis, e.changes[0].position)
             if (!decided) {
                 pan += delta
                 val prev = e.calculateCentroidSize(false); val now = e.calculateCentroidSize(true)

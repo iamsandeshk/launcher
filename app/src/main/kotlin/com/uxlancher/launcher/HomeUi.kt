@@ -229,7 +229,7 @@ private fun DrawerSheet(ui: HomeUi, height: FloatState, content: @Composable (Wo
     } }
     val apps by g.apps.apps.collectAsState(); var paused by remember { mutableStateOf(false) }; LaunchedEffect(apps, ui.resumes) { paused = g.apps.isWorkPaused() }
     val ctx = LocalContext.current
-    Box(Modifier.fillMaxSize().graphicsLayer { translationY = (1f - ui.drawer.value) * size.height; shape = RoundedCornerShape((36 * (1f - ui.drawer.value) * 4).coerceAtMost(36f).dp); clip = ui.drawer.value < 1f }
+    Box(Modifier.fillMaxSize().graphicsLayer { /* a fast flick makes the spring overshoot 1 */ val left = (1f - ui.drawer.value).coerceIn(0f, 1f); translationY = left * size.height; shape = RoundedCornerShape((36 * left * 4).coerceAtMost(36f).dp); clip = ui.drawer.value < 1f }
         .nestedScroll(nested).draggable(rememberDraggableState { move(it) }, Orientation.Vertical, onDragStopped = { release(it) })) {
         content(WorkState(paused) { p -> if (g.apps.setWorkPaused(p)) paused = p else ctx.toast("Android did not allow this. UX Launcher must be your Home app.") })
     }

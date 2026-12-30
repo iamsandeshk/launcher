@@ -51,6 +51,9 @@ android {
     lint { warningsAsErrors = false; abortOnError = true; checkDependencies = true; baseline = null }
 }
 
+// One measured profile serves both flavors.
+baselineProfile { mergeIntoMain = true }
+
 dependencies {
     implementation(project(":core"))
     implementation(project(":design"))

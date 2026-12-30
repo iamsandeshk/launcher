@@ -9,6 +9,7 @@ import androidx.benchmark.macro.StartupTimingMetric
 import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.benchmark.macro.junit4.MacrobenchmarkRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
 import org.junit.Rule
@@ -37,7 +38,9 @@ private fun MacrobenchmarkScope.finishSetup() {
 @RunWith(AndroidJUnit4::class)
 class BaselineProfileGenerator {
     @get:Rule val rule = BaselineProfileRule()
-    @Test fun generate() = rule.collect(PKG, maxIterations = 6, includeInStartupProfile = true) { pressHome(); journey() }
+    // Fewer passes for a very slow device: -Pandroid.testInstrumentationRunnerArguments.passes=1
+    private val passes = InstrumentationRegistry.getArguments().getString("passes")?.toIntOrNull()?.coerceAtLeast(1) ?: 6
+    @Test fun generate() = rule.collect(PKG, maxIterations = passes, stableIterations = minOf(3, passes), includeInStartupProfile = true) { pressHome(); journey() }
 }
 
 /** Startup and frame times. Compare [none] with [profile] on a real phone. */
@@ -46,5 +49,5 @@ class LauncherBenchmark {
     @get:Rule val rule = MacrobenchmarkRule()
     @Test fun none() = measure(CompilationMode.None())
     @Test fun profile() = measure(CompilationMode.Partial())
-    private fun measure(m: CompilationMode) = rule.measureRepeated(PKG, listOf(StartupTimingMetric(), FrameTimingMetric()), m, 8, StartupMode.COLD, setupBlock = { pressHome() }) { journey() }
+    private fun measure(m: CompilationMode) = rule.measureRepeated(packageName = PKG, metrics = listOf(StartupTimingMetric(), FrameTimingMetric()), compilationMode = m, startupMode = StartupMode.COLD, iterations = 8, setupBlock = { pressHome() }) { journey() }
 }
