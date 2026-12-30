@@ -64,7 +64,11 @@ fun Modifier.homeGestures(key: Any?, cb: HomeGestureCallbacks): Modifier = point
             val e = awaitPointerEvent()
             e.changes.firstOrNull { it.id == first.id }?.let(velocity::addPointerInputChange)
             val pressed = e.changes.filter { it.pressed && it.previousPressed }
-            if (e.changes.none { it.pressed }) break
+            if (e.changes.none { it.pressed }) {
+                // When frames are slow, the last stretch of a swipe arrives together with the lift.
+                if (tracked) e.changes.firstOrNull { it.id == first.id }?.let { cb.onDrag(it.position.y - it.previousPosition.y) }
+                break
+            }
             if (!decided && e.changes.any { it.isConsumed }) { decided = true }
             if (pressed.isEmpty()) continue
             maxFingers = maxOf(maxFingers, e.changes.count { it.pressed })

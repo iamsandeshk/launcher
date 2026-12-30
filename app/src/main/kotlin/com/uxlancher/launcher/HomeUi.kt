@@ -150,8 +150,10 @@ fun LauncherRoot(g: Graph, ui: HomeUi, act: MainActivity) {
     val gestures = remember { object : HomeGestureCallbacks {
         private var from = 0f; private var pulled = 0f
         override fun onSwipeStart(g: LauncherGesture): Boolean { val x = model.settings; if (g != LauncherGesture.SWIPE_UP || x.binding(g).action != LauncherAction.APP_DRAWER || x.drawer == DrawerLayout.HOME_ONLY) return false; from = ui.drawer.value; pulled = 0f; return true }
-        override fun onDrag(dy: Float) { pulled -= dy; scope.launch { ui.drawer.snapTo((from + pulled / height.floatValue).coerceIn(0f, 1f)) } }
-        override fun onDragEnd(velocityY: Float) { val v = -velocityY / height.floatValue; if (GestureClassifier.shouldOpen(ui.drawer.value * 2.2f, -velocityY)) ui.openDrawer(v) else ui.closeDrawer(v) }
+        private val at get() = (from + pulled / height.floatValue).coerceIn(0f, 1f)
+        override fun onDrag(dy: Float) { pulled -= dy; val to = at; scope.launch { ui.drawer.snapTo(to) } }
+        // Judged by the finger, since the drawn position is behind it when frames are slow.
+        override fun onDragEnd(velocityY: Float) { val v = -velocityY / height.floatValue; if (GestureClassifier.shouldOpen(at * 2.2f, -velocityY)) ui.openDrawer(v) else ui.closeDrawer(v) }
         override fun onGesture(g: LauncherGesture) = run(model.settings.binding(g))
     } }
     DisposableEffect(st) {
@@ -220,12 +222,13 @@ private fun DrawerSheet(ui: HomeUi, height: FloatState, content: @Composable (Wo
     val shown by remember { derivedStateOf { ui.drawer.value > 0.001f || ui.drawer.targetValue > 0f } }
     if (!shown) return
     val scope = rememberCoroutineScope(); val g = LocalContext.current.graph
-    fun move(dy: Float) { scope.launch { ui.drawer.snapTo((ui.drawer.value - dy / height.floatValue).coerceIn(0f, 1f)) } }
-    fun release(v: Float) { val open = when { v > 900f -> false; v < -900f -> true; else -> ui.drawer.value > 0.72f }; if (open) ui.openDrawer(-v / height.floatValue) else ui.closeDrawer(-v / height.floatValue) }
+    val pull = remember { FloatArray(1) { Float.NaN } } // where the finger has put the drawer; NaN when it is not being pulled
+    fun move(dy: Float) { val to = ((if (pull[0].isNaN()) ui.drawer.value else pull[0]) - dy / height.floatValue).coerceIn(0f, 1f); pull[0] = to; scope.launch { ui.drawer.snapTo(to) } }
+    fun release(v: Float) { val at = if (pull[0].isNaN()) ui.drawer.value else pull[0]; pull[0] = Float.NaN; val open = when { v > 900f -> false; v < -900f -> true; else -> at > 0.72f }; if (open) ui.openDrawer(-v / height.floatValue) else ui.closeDrawer(-v / height.floatValue) }
     val nested = remember { object : NestedScrollConnection {
-        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset { if (source != NestedScrollSource.UserInput || available.y >= 0 || ui.drawer.value >= 1f) return Offset.Zero; move(available.y); return Offset(0f, available.y) }
+        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset { if (source != NestedScrollSource.UserInput || available.y >= 0 || (if (pull[0].isNaN()) ui.drawer.value else pull[0]) >= 1f) return Offset.Zero; move(available.y); return Offset(0f, available.y) }
         override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset { if (source != NestedScrollSource.UserInput || available.y <= 0) return Offset.Zero; move(available.y); return Offset(0f, available.y) }
-        override suspend fun onPreFling(available: Velocity): Velocity { if (ui.drawer.value >= 0.999f) return Velocity.Zero; release(available.y); return available }
+        override suspend fun onPreFling(available: Velocity): Velocity { if ((if (pull[0].isNaN()) ui.drawer.value else pull[0]) >= 0.999f) { pull[0] = Float.NaN; return Velocity.Zero }; release(available.y); return available }
     } }
     val apps by g.apps.apps.collectAsState(); var paused by remember { mutableStateOf(false) }; LaunchedEffect(apps, ui.resumes) { paused = g.apps.isWorkPaused() }
     val ctx = LocalContext.current

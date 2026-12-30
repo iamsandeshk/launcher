@@ -57,4 +57,17 @@ class HomeActivityTest {
         rule.waitForIdle(); rule.onNodeWithContentDescription("Search").assertIsDisplayed()
         c.pause().stop().destroy()
     }
+
+    /** Seen on a slow device: half of the movement arrives with the lift, a second late and so without speed. */
+    @Test fun movementThatArrivesWithTheLiftCounts() {
+        val c = Robolectric.buildActivity(MainActivity::class.java, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)); val a = c.get()
+        runBlocking { a.graph.settings.update { it.copy(onboarded = true) } }
+        c.setup(); awaitLayout(a)
+        rule.onRoot().performTouchInput {
+            val x = width * .5f; down(androidx.compose.ui.geometry.Offset(x, height * .6f)); moveTo(androidx.compose.ui.geometry.Offset(x, height * .5f), 100); moveTo(androidx.compose.ui.geometry.Offset(x, height * .45f), 100)
+            updatePointerTo(0, androidx.compose.ui.geometry.Offset(x, height * .2f)); advanceEventTime(1000); up()
+        }
+        rule.waitForIdle(); rule.onNodeWithContentDescription("Search").assertIsDisplayed()
+        c.pause().stop().destroy()
+    }
 }
