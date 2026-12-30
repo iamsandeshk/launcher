@@ -1,0 +1,53 @@
+package com.uxlancher.launcher.widgets
+
+import android.app.Application
+import android.appwidget.AppWidgetProviderInfo.RESIZE_BOTH
+import android.content.ComponentName
+import android.graphics.Color
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.ColorDrawable
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import com.uxlancher.launcher.core.IconShape
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.xmlpull.v1.XmlPullParserFactory
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class WidgetsTest {
+    private fun parse(x: String) = AppFilter.parse(XmlPullParserFactory.newInstance().newPullParser().apply { setInput(x.reader()) })
+
+    @Test fun parsesAppFilter() {
+        val f = parse("""<resources><iconback img1="b1" img2="b2"/><iconmask img1="m"/><iconupon img1="u"/><scale factor="0.8"/>
+            <item component="ComponentInfo{com.a/com.a.Main}" drawable="a"/><item component="ComponentInfo{com.b/.Main}" drawable="b"/>
+            <item component="broken" drawable="x"/><item component="ComponentInfo{com.c/c}"/><calendar component="ComponentInfo{com.cal/c}" prefix="day_"/></resources>""")
+        assertEquals("a", f.drawableFor(ComponentName("com.a", "com.a.Main"), 1)); assertEquals("b", f.drawableFor(ComponentName("com.b", "com.b.Main"), 1))
+        assertEquals("day_17", f.drawableFor(ComponentName("com.cal", "c"), 17)); assertNull(f.drawableFor(ComponentName("com.c", "c"), 1))
+        assertEquals(listOf("b1", "b2"), f.backs); assertEquals("m", f.mask); assertEquals("u", f.upon); assertEquals(0.8f, f.scale); assertEquals(2, f.icons.size)
+    }
+    @Test fun absurdScaleIsIgnored() = assertEquals(1f, parse("""<r><scale factor="900"/></r>""").scale)
+
+    @Test fun shapesMaskTheCorners() {
+        val d = AdaptiveIconDrawable(ColorDrawable(Color.RED), ColorDrawable(Color.TRANSPARENT))
+        for (s in IconShape.entries - IconShape.ORIGINAL) {
+            val b = IconRenderer.render(d, 96, s)
+            assertEquals("$s centre", Color.RED, b.getPixel(48, 48)); assertEquals("$s corner", 0, Color.alpha(b.getPixel(0, 0)))
+        }
+        // The teardrop keeps one nearly square corner.
+        assertEquals(255, Color.alpha(IconRenderer.render(d, 96, IconShape.TEARDROP).getPixel(88, 88)))
+    }
+    @Test fun spans() {
+        val cell = DpSize(80.dp, 90.dp)
+        val s = WidgetHost.span(250f, 110f, 110f, 40f, RESIZE_BOTH, 0, 0, cell, 4, 6)
+        assertEquals(WidgetSpan(4, 2, 2, 1, true, true), s)
+        assertEquals(WidgetSpan(1, 1, 1, 1, false, false), WidgetHost.span(40f, 40f, 0f, 0f, 0, 0, 0, cell, 4, 6))
+        val big = WidgetHost.span(900f, 900f, 0f, 0f, 0, 0, 0, cell, 4, 6); assertEquals(4, big.w); assertEquals(6, big.h)
+        assertEquals(3, WidgetHost.span(40f, 40f, 0f, 0f, 0, 3, 2, cell, 4, 6).w)
+    }
+}

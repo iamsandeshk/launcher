@@ -150,9 +150,7 @@ fun WallpaperView(id: String, modifier: Modifier = Modifier, version: Int = 0, s
     } else if (id != "system") PresetView(preset ?: Preset.FROST, dark, scroll, tilt, depth, modifier)
 }
 
-@RequiresApi(33)
-private class DepthShader {
-    private val s = RuntimeShader("""
+internal const val DEPTH_SHADER = """
 uniform shader img;
 uniform float2 size;
 uniform float2 shift;
@@ -163,7 +161,11 @@ half4 main(float2 p) {
     float sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
     float near = smoothstep(0.15, 1.0, uv.y) * 0.75 + sat * 0.25;
     return img.eval(clamp(p - shift * size * near, float2(0.5), size - 0.5));
-}""")
+}"""
+
+@RequiresApi(33)
+private class DepthShader {
+    private val s = RuntimeShader(DEPTH_SHADER)
     fun effect(size: Size, shift: Offset): androidx.compose.ui.graphics.RenderEffect {
         s.setFloatUniform("size", size.width, size.height); s.setFloatUniform("shift", shift.x, shift.y)
         return RenderEffect.createRuntimeShaderEffect(s, "img").asComposeRenderEffect()

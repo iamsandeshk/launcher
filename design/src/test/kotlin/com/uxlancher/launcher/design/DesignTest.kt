@@ -18,9 +18,9 @@ import org.robolectric.annotation.GraphicsMode
 class DesignTest {
     private fun contrast(a: Color, b: Color): Float { val x = a.luminance() + .05f; val y = b.luminance() + .05f; return maxOf(x, y) / minOf(x, y) }
 
-    @Test fun shaderCompiles() { RuntimeShader(LiquidShader.SOURCE) }
+    @Config(sdk = [35, 36]) @Test fun shaderCompiles() { RuntimeShader(LiquidShader.SOURCE); RuntimeShader(DEPTH_SHADER) }
 
-    @Test fun everyGlyphHasAValidPath() { assertEquals(45, Glyphs.all.size); assertEquals(45, Glyphs.all.map { it.name }.toSet().size) }
+    @Test fun everyGlyphHasAValidPath() { assertEquals(47, Glyphs.all.size); assertEquals(47, Glyphs.all.map { it.name }.toSet().size) }
 
     @Test fun fallbackLevels() {
         val on = GlassConfig()

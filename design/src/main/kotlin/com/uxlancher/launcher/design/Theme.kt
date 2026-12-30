@@ -36,7 +36,7 @@ data class UxColors(
 val LightUx = UxColors(
     dark = false,
     skyTop = Color(0xFFD2D5DE), skyMid = Color(0xFFB9BECD), skyBottom = Color(0xFF8D9CB9),
-    ink = Color(0xFF0B0D12), inkSoft = Color(0xFF4A5060), inkFaint = Color(0xFF5E6474),
+    ink = Color(0xFF0B0D12), inkSoft = Color(0xFF3F4554), inkFaint = Color(0xFF5E6474),
     glassTint = Color(0x66F1F3FA), glassStrong = Color(0xB3E9ECF5), glassEdge = Color(0xCCFFFFFF),
     pill = Color(0xFF050608), onPill = Color.White, accent = Color(0xFF0B6BCB), tagPurple = Color(0xFFB10FC0), tagBlue = Color(0xFF0C86D6),
     drawer = Color(0xFFFFFFFF), drawerField = Color(0xFFEDEDEE), drawerDock = Color(0xFFE3E3E5),
