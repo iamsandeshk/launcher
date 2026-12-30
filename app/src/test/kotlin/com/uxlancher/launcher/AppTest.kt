@@ -73,7 +73,7 @@ class AppTest {
     private fun started(): Intent? = shadowOf(rule.activity).nextStartedActivity
 
     @Test fun nothingRunsBeforeATap() {
-        val s = assistant(); started()
+        val s = assistant(); started(); rule.onNodeWithContentDescription("Ask or tell me something").assertIsFocused()
         s.ask("call +1 650 555 0100"); until("answer") { s.turns.size == 2 && !s.busy }; rule.waitForIdle(); shot("assistant")
         assertNull("no call before a tap", started()); assertEquals("+1 650 555 0100", (s.turns[1].action as AssistantAction.Call).who)
         rule.onNodeWithText("Open dialler").performClick(); rule.waitForIdle()

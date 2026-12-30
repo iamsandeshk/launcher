@@ -21,6 +21,8 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -176,7 +178,9 @@ fun LauncherRoot(g: Graph, ui: HomeUi, act: MainActivity) {
             if (!s.onboarded) { val deps = remember { g.settingsDeps() }; Onboarding(deps) { g.scope.launch { g.settings.update { it.copy(onboarded = true) } } }; return@Box }
 
             Column(Modifier.fillMaxSize().graphicsLayer { height.floatValue = size.height.coerceAtLeast(1f); val p = ui.drawer.value; alpha = 1f - p * 0.9f; val k = 1f - 0.05f * p; scaleX = k; scaleY = k }
-                .homeGestures(Unit, gestures).then(if (ui.drawer.targetValue > 0f || covered) Modifier.clearAndSetSemantics { } else Modifier).statusBarsPadding().navigationBarsPadding()) {
+                .homeGestures(Unit, gestures)
+                // A keyboard or switch must not reach what is behind an open sheet.
+                .focusProperties { onEnter = { if (ui.drawer.targetValue > 0f || ui.layer != Layer.NONE) cancelFocusChange() } }.focusGroup().then(if (ui.drawer.targetValue > 0f || covered) Modifier.clearAndSetSemantics { } else Modifier).statusBarsPadding().navigationBarsPadding()) {
                 Workspace(m, st, act, pager, light, { run(model.settings.binding(it)) }, Modifier.weight(1f)) { SmartPage(g, ui, act, m, now, light) }
                 PageDots(pager, m.layout.pages.size, light, Modifier.align(Alignment.CenterHorizontally).padding(vertical = 8.dp))
                 Dock(m, st, act, light, Modifier.padding(horizontal = 14.dp).padding(bottom = 6.dp), frosted = page?.kind == PageKind.SMART)

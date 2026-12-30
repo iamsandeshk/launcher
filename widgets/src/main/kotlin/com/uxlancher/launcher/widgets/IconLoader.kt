@@ -101,6 +101,12 @@ object IconRenderer {
             b.recycle()
         }
         val src = render(d, px, IconShape.CIRCLE)
+        // Artwork on a white plate: drop the plate and draw what is on it in white.
+        val edge = listOf(src.getPixel(px / 2, px / 12), src.getPixel(px / 12, px / 2), src.getPixel(px - 1 - px / 12, px / 2))
+        if (edge.all { Color.alpha(it) > 200 && minOf(Color.red(it), Color.green(it), Color.blue(it)) > 225 }) {
+            val inverse = ColorMatrix(floatArrayOf(0f, 0f, 0f, 0f, 255f, 0f, 0f, 0f, 0f, 255f, 0f, 0f, 0f, 0f, 255f, -0.9f, -0.9f, -0.4f, 2.2f, 0f))
+            c.drawBitmap(src, 0f, 0f, Paint().apply { colorFilter = ColorMatrixColorFilter(inverse) }); src.recycle(); return
+        }
         val grey = ColorMatrix().apply { setSaturation(0f); postConcat(ColorMatrix(floatArrayOf(.7f, 0f, 0f, 0f, 76f, 0f, .7f, 0f, 0f, 76f, 0f, 0f, .7f, 0f, 76f, 0f, 0f, 0f, .85f, 0f))) }
         val i = px * 0.16f
         c.drawBitmap(src, null, android.graphics.RectF(i, i, px - i, px - i), Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = ColorMatrixColorFilter(grey) })

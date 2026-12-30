@@ -39,6 +39,10 @@ class WidgetsTest {
         val b = IconRenderer.render(android.graphics.drawable.AdaptiveIconDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.RED), dot), 96, IconShape.CIRCLE, mono = true)
         assertEquals(0, android.graphics.Color.alpha(b.getPixel(12, 48))); val m = b.getPixel(48, 48); assertTrue(android.graphics.Color.alpha(m) > 100); assertTrue(android.graphics.Color.red(m) > 240 && android.graphics.Color.blue(m) > 240)
     }
+    @Test fun dockGlyphDropsAWhitePlate() {
+        val b = IconRenderer.render(android.graphics.drawable.InsetDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.BLUE), 0.3f), 96, IconShape.CIRCLE, mono = true)
+        assertTrue(android.graphics.Color.alpha(b.getPixel(48, 10)) < 8); assertTrue(android.graphics.Color.alpha(b.getPixel(48, 48)) > 150)
+    }
     @Test fun shapesMaskTheCorners() {
         val d = AdaptiveIconDrawable(ColorDrawable(Color.RED), ColorDrawable(Color.TRANSPARENT))
         for (s in IconShape.entries - IconShape.ORIGINAL) {

@@ -16,6 +16,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -102,7 +103,7 @@ fun AssistantSheet(s: AssistantSession, clipboard: Boolean, startVoice: Boolean,
                 }
                 val list = rememberLazyListState(); LaunchedEffect(s.turns.size) { if (s.turns.isNotEmpty()) list.animateScrollToItem(s.turns.lastIndex) }
                 if (s.turns.isNotEmpty()) LazyColumn(Modifier.heightIn(max = 380.dp).fillMaxWidth(), list, verticalArrangement = Arrangement.spacedBy(8.dp)) { items(s.turns, key = { it.id }) { TurnView(it, s) } }
-                InputRow("Ask or tell me something", s.speech.listening, ::mic, s::ask)
+                InputRow("Ask or tell me something", s.speech.listening, ::mic, autoFocus = !startVoice && s.shared == null && s.turns.isEmpty(), onSend = s::ask)
             }
         }
     }
@@ -135,11 +136,12 @@ fun EntityChips(l: List<Entity>, r: ActionRunner) = FlowRow(horizontalArrangemen
 }
 
 @Composable
-fun InputRow(hint: String, listening: Boolean, onMic: (() -> Unit)?, onSend: (String) -> Unit) {
+fun InputRow(hint: String, listening: Boolean, onMic: (() -> Unit)?, autoFocus: Boolean = false, onSend: (String) -> Unit) {
     val ux = LocalUx.current; var text by remember { mutableStateOf("") }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }; LaunchedEffect(Unit) { if (autoFocus) runCatching { focus.requestFocus() } }
     fun send() { if (text.isNotBlank()) { onSend(text); text = "" } }
     Row(Modifier.fillMaxWidth().clip(CircleShape).background(ux.drawerField.copy(alpha = 0.85f)).padding(start = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-        BasicTextField(text, { text = it }, Modifier.weight(1f).heightIn(min = 48.dp).wrapContentHeight().semantics { contentDescription = hint }, textStyle = MaterialTheme.typography.bodyLarge.copy(color = ux.ink), cursorBrush = SolidColor(ux.accent), singleLine = true,
+        BasicTextField(text, { text = it }, Modifier.weight(1f).focusRequester(focus).heightIn(min = 48.dp).wrapContentHeight().semantics { contentDescription = hint }, textStyle = MaterialTheme.typography.bodyLarge.copy(color = ux.ink), cursorBrush = SolidColor(ux.accent), singleLine = true,
             keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send() }), decorationBox = { f -> Box(contentAlignment = Alignment.CenterStart) { if (text.isEmpty()) Text(hint, color = ux.inkSoft); f() } })
         if (text.isBlank() && onMic != null) RoundButton(Glyphs.Mic, if (listening) "Stop listening" else "Speak", tint = if (listening) ux.accent else ux.ink, onClick = onMic) else RoundButton(Glyphs.Send, "Send", enabled = text.isNotBlank(), onClick = ::send)
     }
