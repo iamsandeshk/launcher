@@ -61,4 +61,9 @@ class SmartCardsTest {
         assertEquals(3, SmartCards.build(base.copy(device = d), z).size); assertEquals(1, SmartCards.build(base.copy(device = d, now = now.withHour(23)), z).size); assertEquals(1, SmartCards.build(base.copy(device = d, settings = LauncherSettings(contextCards = false)), z).size)
     }
     @Test fun minutes() { assertEquals("now", SmartCards.inMinutes(5, 10)); assertEquals("in 25 min", SmartCards.inMinutes(25 * 60_000, 0)); assertEquals("in 2 h", SmartCards.inMinutes(120 * 60_000, 0)); assertEquals("in 1 h 5 min", SmartCards.inMinutes(65 * 60_000, 0)); assertEquals("in 1 d", SmartCards.inMinutes(1500L * 60_000, 0)) }
+
+    @Test fun tripsAreRecognised() {
+        fun e(t: String, l: String = "") = com.uxlancher.launcher.ai.Event(1, t, 0, 1, false, l, "")
+        assertTrue(Trips.isTrip(e("Flight BA 286"))); assertTrue(Trips.isTrip(e("San Francisco to New York", "Terminal A, Gate A15"))); assertFalse(Trips.isTrip(e("Talk to Ana"))); assertFalse(Trips.isTrip(e("Butterfly walk", "Garden gate")))
+    }
 }

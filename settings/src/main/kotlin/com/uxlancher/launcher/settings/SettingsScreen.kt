@@ -110,7 +110,7 @@ private fun Wallpapers(d: SettingsDeps, s: LauncherSettings, back: () -> Unit) =
     val options = Preset.entries.map { it.id to it.title } + listOfNotNull(if (hasPhoto) "photo" to "Your photo" else null, "system" to "Android wallpaper")
     options.chunked(3).forEach { row -> Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) { row.forEach { (id, title) ->
         Column(Modifier.weight(1f).selectable(s.wallpaper == id, role = Role.RadioButton) { use(id) }.semantics { contentDescription = title }, horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.fillMaxWidth().aspectRatio(0.62f).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).border(if (s.wallpaper == id) 3.dp else 0.dp, if (s.wallpaper == id) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(20.dp)), Alignment.Center) { if (id == "system") Glyph(Glyphs.Phone, null, size = 30.dp) else WallpaperView(id, version = version, depth = false) }
+            Box(Modifier.fillMaxWidth().aspectRatio(0.62f).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).border(if (s.wallpaper == id) 3.dp else 0.dp, if (s.wallpaper == id) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(20.dp)), Alignment.Center) { if (id == "system") Glyph(Glyphs.Image, null, size = 30.dp) else WallpaperView(id, version = version, depth = false) }
             Text(title, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelMedium, maxLines = 1)
         }
     }; repeat(3 - row.size) { Spacer(Modifier.weight(1f)) } } }
@@ -305,7 +305,7 @@ internal fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray { val o =
 
 @Composable
 private fun About(d: SettingsDeps, back: () -> Unit) = Page("About and licences", back) {
-    Group { NavRow("UX Launcher", d.version + if (d.full) " (full)" else " (Play)", trailing = {}) { } }
+    Group { NavRow("UX Launcher", d.version, trailing = {}) { } }
     Note("No account, no ads and no tracking. The launcher connects to the internet for weather, exchange rates and a model download that you start. Nothing else is sent.")
     Text(d.licences, style = MaterialTheme.typography.bodySmall)
 }

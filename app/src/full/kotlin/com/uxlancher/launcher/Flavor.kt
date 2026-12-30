@@ -75,7 +75,7 @@ class AllFiles(private val c: Context) : FileSource {
         }
         out
     }
-    companion object { fun allowed(c: Context) = if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager() else c.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED }
+    companion object { fun allowed(c: Context) = if (Build.VERSION.SDK_INT >= 30) runCatching { Environment.isExternalStorageManager() }.getOrDefault(false) else c.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED }
 }
 
 class Messages(private val c: Context) : MessageSource {

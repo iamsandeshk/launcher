@@ -138,7 +138,10 @@ private fun WidgetPreview(i: AppWidgetProviderInfo, s: WidgetSpan, st: HomeState
 @Composable
 fun SearchField(value: String, hint: String, modifier: Modifier = Modifier, focus: androidx.compose.ui.focus.FocusRequester? = null, onDone: () -> Unit = {}, onChange: (String) -> Unit) {
     val ux = LocalUx.current
-    androidx.compose.foundation.text.BasicTextField(value, onChange, modifier.fillMaxWidth().then(if (focus != null) Modifier.focusRequester(focus) else Modifier).semantics { contentDescription = hint }, singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(color = ux.ink), cursorBrush = androidx.compose.ui.graphics.SolidColor(ux.accent),
+    // Keeps the caret at the end when the text comes from somewhere else.
+    var field by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(value, androidx.compose.ui.text.TextRange(value.length))) }
+    if (field.text != value) field = androidx.compose.ui.text.input.TextFieldValue(value, androidx.compose.ui.text.TextRange(value.length))
+    androidx.compose.foundation.text.BasicTextField(field, { field = it; if (it.text != value) onChange(it.text) }, modifier.fillMaxWidth().then(if (focus != null) Modifier.focusRequester(focus) else Modifier).semantics { contentDescription = hint }, singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(color = ux.ink), cursorBrush = androidx.compose.ui.graphics.SolidColor(ux.accent),
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search), keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onDone() }),
         decorationBox = { f -> Row(Modifier.height(48.dp).clip(androidx.compose.foundation.shape.CircleShape).background(ux.drawerField).padding(horizontal = 16.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Glyph(Glyphs.Search, null, size = 18.dp, tint = ux.inkSoft); Box(Modifier.weight(1f)) { if (value.isEmpty()) Text(hint, color = ux.inkSoft); f() }; if (value.isNotEmpty()) RoundButton(Glyphs.Close, "Clear", size = 40.dp) { onChange("") } } })
 }

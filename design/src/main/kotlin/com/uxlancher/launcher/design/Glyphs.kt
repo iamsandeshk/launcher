@@ -70,8 +70,10 @@ object Glyphs {
     val Hand by lazy { v("hand", line = "M8,13V6.500a1.500,1.500 0 0,1 3,0V11M11,10.500V5a1.500,1.500 0 0,1 3,0V11M14,11V6.500a1.500,1.500 0 0,1 3,0V14c0,4 -2,6.500 -5.500,6.500c-3,0 -4.300,-1.500 -5.500,-4L4.500,13.500a1.400,1.400 0 0,1 2.400,-1.500L8,13.500") }
     val More by lazy { v("more", fill = "M8,10.700a1.300,1.300 0 1,0 0.010,0zM16,10.700a1.300,1.300 0 1,0 0.010,0z") }
 
+    val Plane by lazy { v("plane", fill = "M21.500,12c0,-0.800 -0.900,-1.500 -2,-1.500h-4.600L10,3H8.200l2.300,7.500H6.300L4.700,8.500H3.200L4.300,12l-1.100,3.500h1.500l1.600,-2h4.200L8.200,21H10l4.900,-7.500h4.600c1.100,0 2,-0.700 2,-1.500z") }
+
     val all by lazy { listOf(Search, Mic, Send, Close, Back, Forward, Check, Plus, Settings, Image, Widgets, Pages, Info, Trash, Edit, Select, Remove, Lock, Phone, Mail, Link, Pin, Calendar, Clock, Alarm, Timer, Bell,
-        Contact, File, Message, Calculator, Exchange, Globe, Spark, Bolt, Headphones, Sun, Moon, Work, Eye, Folder, Apps, Download, Shortcut, Copy, Hand, More) }
+        Contact, File, Message, Calculator, Exchange, Globe, Spark, Bolt, Headphones, Sun, Moon, Work, Eye, Folder, Apps, Download, Shortcut, Copy, Hand, More, Plane) }
 }
 
 /** [label] is what TalkBack says; pass null when neighbouring text already says it. */

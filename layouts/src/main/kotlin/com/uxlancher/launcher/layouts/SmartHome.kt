@@ -77,11 +77,18 @@ interface SmartActions {
 sealed interface SmartCard {
     val header: String
     data class Flow(val card: FlowCard) : SmartCard { override val header get() = when (card) { is FlowCard.Greeting -> "Today"; is FlowCard.WeatherStep -> "Weather"; is FlowCard.Agenda -> "Your day"; is FlowCard.Task -> "Next task"; is FlowCard.Evening -> "Evening review" } }
-    data class Upcoming(val event: Event) : SmartCard { override val header get() = "Upcoming" }
+    data class Upcoming(val event: Event) : SmartCard { override val header get() = if (Trips.isTrip(event)) "Incoming trip" else "Upcoming" }
     data class Headphones(val name: String) : SmartCard { override val header get() = "Connected" }
     data class Charging(val percent: Int) : SmartCard { override val header get() = "Charging" }
     data object Connect : SmartCard { override val header get() = "Your day" }
     data class Free(val day: LocalDate) : SmartCard { override val header get() = "Your day" }
+}
+
+/** Recognises journeys from the words in a calendar entry. Nothing leaves the phone. */
+object Trips {
+    private val words = Regex("\\b(flight|fly|flying|boarding|airport|train to|trip to|travel to)\\b", RegexOption.IGNORE_CASE)
+    private val places = Regex("\\bgate [a-z]?\\d+|\\bterminal\\b", RegexOption.IGNORE_CASE)
+    fun isTrip(e: Event) = words.containsMatchIn(e.title) || places.containsMatchIn(e.location)
 }
 
 object SmartCards {
@@ -126,8 +133,9 @@ fun SmartHome(m: SmartModel, a: SmartActions, light: Boolean, modifier: Modifier
             }
             HorizontalPager(pager, pageSpacing = 14.dp, verticalAlignment = Alignment.CenterVertically, beyondViewportPageCount = 1, key = { cards[it].let { c -> (c as? SmartCard.Upcoming)?.event?.let { e -> "e${e.id}/${e.start}" } ?: c::class.java.name } }) { SmartCardView(cards[it], m, a) }
             RouteCapsule(m, a)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                RingChip(if (m.openTasks > 0) "Tasks  ${m.openTasks}" else "Tasks", ux.tagPurple, a::openTasks); RingChip("Calendar", ux.tagBlue, a::openCalendar)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                RingChip(if (m.openTasks > 0) "Tasks  ${m.openTasks}" else "Tasks", ux.tagPurple, ink, a::openTasks); RingChip("Calendar", ux.tagBlue, ink, a::openCalendar)
+                Spacer(Modifier.weight(1f))
                 Box(Modifier.heightIn(min = 48.dp).pressable("Add task", onClick = a::addNew), Alignment.Center) { Box(Modifier.width(58.dp).height(38.dp).border(1.5.dp, ink.copy(alpha = 0.5f), CircleShape), Alignment.Center) { Glyph(Glyphs.Plus, "Add task", size = 18.dp, tint = ink) } }
             }
             AssistantPill(m.listening, a, Modifier.align(Alignment.CenterHorizontally))
@@ -159,14 +167,14 @@ fun RingClock(now: LocalDateTime, h24: Boolean, ink: Color, soft: Color, size: D
 private fun WeatherChip(w: Weather?, f: Boolean, hasPlace: Boolean, onClick: () -> Unit) {
     val ux = LocalUx.current
     val desc = if (w == null) "Weather" else "${w.sky.label}, ${w.temp(f)} degrees, feels like ${w.temp(f, w.feelsC)}" + if (w.place.isBlank()) "" else ", ${w.place}"
-    Box(Modifier.size(150.dp, 138.dp).pressable("Weather details", onClick = onClick).clearAndSetSemantics { contentDescription = desc; role = androidx.compose.ui.semantics.Role.Button; onClick("Weather details") { onClick(); true } }) {
-        GlassCard(Modifier.align(Alignment.BottomEnd).size(102.dp, 100.dp), 26.dp) {
-            Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Box(Modifier.size(188.dp, 116.dp).pressable("Weather details", onClick = onClick).clearAndSetSemantics { contentDescription = desc; role = androidx.compose.ui.semantics.Role.Button; onClick("Weather details") { onClick(); true } }) {
+        GlassCard(Modifier.align(Alignment.CenterEnd).size(96.dp, 96.dp), 24.dp) {
+            Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (w != null) { Text("${w.temp(f)}°", fontSize = 28.sp, fontWeight = FontWeight.Medium, lineHeight = 30.sp); Text("Feels like ${w.temp(f, w.feelsC)}°", style = MaterialTheme.typography.labelSmall, color = ux.inkSoft, maxLines = 1) }
-                else Text(if (hasPlace) "Waiting for\nweather" else "Set your\ncity", Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.labelMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                else Text(if (hasPlace) "Waiting for\nweather" else "Set your\ncity", style = MaterialTheme.typography.labelMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
-        SkyArt(w?.sky ?: Sky.CLOUDY, w?.isDay ?: true, Modifier.size(112.dp, 84.dp))
+        SkyArt(w?.sky ?: Sky.CLOUDY, w?.isDay ?: true, Modifier.align(Alignment.CenterStart).size(98.dp, 76.dp))
     }
 }
 
@@ -227,7 +235,7 @@ private fun EventCard(e: Event, m: SmartModel, a: SmartActions) {
     fun day(d: LocalDate) = when (d) { today -> "Today"; today.plusDays(1) -> "Tomorrow"; else -> d.format(DateTimeFormatter.ofPattern("EEE d MMM")) }
     TwoPart({ a.event(e) }, "Open event", {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Glyph(Glyphs.Calendar, null, size = 26.dp)
+            Glyph(if (Trips.isTrip(e)) Glyphs.Plane else Glyphs.Calendar, null, size = 26.dp, tint = soft)
             Text(e.title, Modifier.weight(1f), fontSize = 23.sp, lineHeight = 27.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (e.color != 0) Box(Modifier.size(12.dp).clip(CircleShape).background(Color(e.color).copy(alpha = 1f)))
         }
@@ -294,8 +302,8 @@ private fun RouteCapsule(m: SmartModel, a: SmartActions) {
 }
 
 @Composable
-private fun RingChip(text: String, ring: Color, onClick: () -> Unit) = Box(Modifier.heightIn(min = 48.dp).pressable(onClick = onClick), Alignment.Center) {
-    GlassCard(Modifier.height(38.dp), 19.dp, LocalUx.current.glassStrong) { Row(Modifier.fillMaxHeight().padding(start = 12.dp, end = 16.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Box(Modifier.size(13.dp).border(2.5.dp, ring, CircleShape)); Text(text, fontWeight = FontWeight.Medium, fontSize = 15.sp) } }
+private fun RingChip(text: String, ring: Color, ink: Color, onClick: () -> Unit) = Box(Modifier.heightIn(min = 48.dp).pressable(onClick = onClick), Alignment.Center) {
+    Row(Modifier, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Box(Modifier.size(13.dp).border(2.5.dp, ring, CircleShape)); Text(text, color = ink, fontWeight = FontWeight.Medium, fontSize = 15.sp) }
 }
 
 @Composable

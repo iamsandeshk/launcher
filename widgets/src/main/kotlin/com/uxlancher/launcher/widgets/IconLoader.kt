@@ -126,7 +126,8 @@ object IconRenderer {
     }
 }
 
-class IconLoader(private val context: Context, private val apps: AppRepository, val packs: IconPackManager) {
+class IconLoader(private val context: Context, private val apps: AppRepository, val packs: IconPackManager,
+    private val original: (AppInfo) -> Drawable? = { apps.activityInfo(it.key)?.getIcon(context.resources.displayMetrics.densityDpi) }) {
     private data class Key(val id: String, val px: Int, val mono: Boolean, val generation: Int, val updated: Long)
 
     // One sixteenth of the app's memory class: about 12 to 32 MB, or a few hundred icons.
@@ -163,7 +164,7 @@ class IconLoader(private val context: Context, private val apps: AppRepository, 
     }
 
     private suspend fun draw(app: AppInfo, px: Int, mono: Boolean): Bitmap? = runCatching {
-        val original = apps.activityInfo(app.key)?.getIcon(context.resources.displayMetrics.densityDpi) ?: context.packageManager.defaultActivityIcon
+        val original = original(app) ?: context.packageManager.defaultActivityIcon
         if (mono) return@runCatching IconRenderer.render(original, px, IconShape.CIRCLE, mono = true)
         val o = overrides[app.key.toString()]
         val chosen = o?.iconPack?.let { packs.load(it) }?.drawable(o.iconDrawable!!)

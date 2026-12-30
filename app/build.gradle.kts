@@ -3,6 +3,7 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.baselineprofile)
 }
 
 // Optional: create keystore.properties (see README) to sign with your own key. It is ignored by git.
@@ -42,7 +43,11 @@ android {
     // The on-device model library ships native code for these two only.
     defaultConfig { ndk { abiFilters += listOf("arm64-v8a", "x86_64") } }
     packaging { resources.excludes += setOf("META-INF/{AL2.0,LGPL2.1}", "META-INF/versions/9/previous-compilation-data.bin") }
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        // Draw through the hardware pipeline, so that screenshots contain blur and shaders.
+        unitTests.all { it.systemProperty("robolectric.pixelCopyRenderMode", "hardware"); it.systemProperty("roborazzi.test.record", "true"); it.maxHeapSize = "2g" }
+    }
     lint { warningsAsErrors = false; abortOnError = true; checkDependencies = true; baseline = null }
 }
 
@@ -59,6 +64,7 @@ dependencies {
     implementation(libs.lifecycle.compose)
     implementation(libs.profileinstaller)
     implementation(libs.room.runtime)
+    baselineProfile(project(":baselineprofile"))
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
