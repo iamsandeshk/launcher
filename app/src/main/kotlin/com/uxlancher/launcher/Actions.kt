@@ -1,0 +1,36 @@
+package com.uxlancher.launcher
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.util.Log
+import android.widget.Toast
+import com.uxlancher.launcher.ai.ActionIntents
+import com.uxlancher.launcher.ai.AssistantAction
+import com.uxlancher.launcher.core.AppInfo
+import com.uxlancher.launcher.layouts.HomeModel
+import com.uxlancher.launcher.search.SearchEngine
+import kotlinx.coroutines.launch
+import java.time.ZoneId
+
+fun Context.toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+
+/** Starts another app's screen and says so when nothing can handle it. */
+fun Context.open(i: Intent, missing: String = "No app can open this."): Boolean = try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }
+catch (e: ActivityNotFoundException) { toast(missing); false } catch (e: SecurityException) { Log.w("Actions", "Refused", e); toast("Android did not allow this."); false } catch (e: IllegalStateException) { Log.w("Actions", "Refused", e); false }
+
+/** Carries out an assistant action. Callers must only pass actions with needsTap after the user has tapped. */
+class ActionRunner(private val c: Context, private val g: Graph, private val onLaunch: (AppInfo) -> Unit, private val onSearch: (String) -> Unit) {
+    fun findApp(name: String, m: HomeModel): AppInfo? = SearchEngine.rankApps(name, m.visible.map { it.copy(label = m.label(it)) }, m.usage, 1).firstOrNull { it.second >= 0.6f }?.first
+
+    /** Returns a short line for the conversation. */
+    fun run(a: AssistantAction): String = when (a) {
+        is AssistantAction.OpenApp -> { val app = g.home.value?.let { findApp(a.name, it) }; if (app == null) "I could not find an app called “${a.name}”." else { onLaunch(app); "Opened ${app.label}." } }
+        is AssistantAction.Search -> if (a.web) { val s = g.settings.state.value; val r = SearchEngine.web(a.query, s?.webSearchUrl ?: "https://www.google.com/search?q=%s"); (r.target as? com.uxlancher.launcher.search.Target.Open)?.let { c.open(it.intent) }; "Opened your browser." } else { onSearch(a.query); "Here is what I found." }
+        is AssistantAction.ToggleLayout -> { g.scope.launch { g.settings.update { it.copy(drawer = a.layout) } }; "Your app drawer now uses ${a.layout.title}." }
+        is AssistantAction.Reminder -> { val at = a.at?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli(); g.scope.launch { g.tasks.add(a.title, at, at != null) }; if (at == null) "Added to your tasks." else "I will remind you." }
+        else -> { val i = ActionIntents.of(a) { ActionIntents.lookup(c, it, a is AssistantAction.Email) }
+            if (i == null) "I cannot do that here." else if (c.open(i, "No app on this phone can do this.")) when (a) { is AssistantAction.Call -> "The dialler is open. Tap call when you are ready."; is AssistantAction.Email -> "Your draft is open. It is not sent yet."; is AssistantAction.CalendarEvent -> "Check the event and save it."; is AssistantAction.Timer -> "Timer started."; is AssistantAction.Alarm -> "Alarm set."; else -> "Done." } else "No app on this phone can do this." }
+    }
+    fun button(a: AssistantAction) = when (a) { is AssistantAction.Call -> "Open dialler"; is AssistantAction.Email -> "Write email"; is AssistantAction.Maps -> "Open Maps"; is AssistantAction.Timer -> "Start timer"; is AssistantAction.Alarm -> "Set alarm"; is AssistantAction.CalendarEvent -> "Add event"; is AssistantAction.Reminder -> if (a.at == null) "Add task" else "Remind me"; is AssistantAction.OpenApp -> "Open"; is AssistantAction.Search -> "Search"; is AssistantAction.ToggleLayout -> "Change" }
+}

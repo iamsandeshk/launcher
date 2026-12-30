@@ -1,0 +1,112 @@
+package com.uxlancher.launcher
+
+import android.app.Application
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.AlarmClock
+import android.provider.MediaStore
+import androidx.room.Room
+import com.uxlancher.launcher.ai.Assistant
+import com.uxlancher.launcher.ai.FlowProgress
+import com.uxlancher.launcher.ai.GemmaEngine
+import com.uxlancher.launcher.ai.GemmaModel
+import com.uxlancher.launcher.ai.NanoEngine
+import com.uxlancher.launcher.core.*
+import com.uxlancher.launcher.layouts.HomeModel
+import com.uxlancher.launcher.search.CurrencyRepository
+import com.uxlancher.launcher.search.PickedFolders
+import com.uxlancher.launcher.search.SearchEngine
+import com.uxlancher.launcher.settings.SettingsDeps
+import com.uxlancher.launcher.widgets.IconLoader
+import com.uxlancher.launcher.widgets.IconPackManager
+import com.uxlancher.launcher.widgets.IconStyle
+import com.uxlancher.launcher.widgets.WidgetHost
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import java.io.File
+
+class UxApp : Application(), LauncherAppContext {
+    lateinit var graph: Graph; private set
+    override val tasks get() = graph.tasks
+    override fun onCreate() { super.onCreate(); graph = Graph(this) }
+    override fun onTrimMemory(level: Int) { super.onTrimMemory(level); graph.trim(level) }
+}
+
+val Context.graph get() = (applicationContext as UxApp).graph
+
+/** Everything that lives as long as the process. Expensive parts are created when first used. */
+class Graph(private val app: Application) {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e -> android.util.Log.e("UxLauncher", "Background work failed", e) })
+    val db = Room.databaseBuilder(app, LauncherDb::class.java, "launcher.db").build()
+    val settings = SettingsStore(app, CoroutineScope(SupervisorJob() + Dispatchers.IO))
+    val apps = AppRepository(app, scope)
+    val layout = LayoutRepository(db, File(app.filesDir, "layout-snapshot.json"))
+    val tasks = TaskRepository(app, db.tasks())
+    val weather = WeatherRepository(app, settings, scope)
+    val packs = IconPackManager(app)
+    val icons = IconLoader(app, apps, packs)
+    val widgets by lazy { WidgetHost(app, apps) }
+    val folders = PickedFolders(app)
+    val search by lazy { SearchEngine(app, apps, CurrencyRepository(db.apps()), listOfNotNull(Flavor.files(app), folders), Flavor.messages(app)) }
+    val nano by lazy { NanoEngine() }
+    val gemma by lazy { GemmaModel(app, scope).also { it.refresh() } }
+    private val gemmaEngine = lazy { GemmaEngine(app, gemma, scope) }
+    val assistant by lazy { Assistant(nano, gemmaEngine.value) }
+    /** Changes when a new photo was imported under the same name. */
+    val wallpaperVersion = MutableStateFlow(0)
+
+    private val flowPrefs = app.getSharedPreferences("flow", Context.MODE_PRIVATE)
+    private val _flow = MutableStateFlow(runCatching { LauncherJson.decodeFromString(FlowProgress.serializer(), flowPrefs.getString("p", null)!!) }.getOrDefault(FlowProgress()))
+    val flow = _flow.asStateFlow()
+    fun setFlow(p: FlowProgress) { _flow.value = p; flowPrefs.edit().putString("p", LauncherJson.encodeToString(FlowProgress.serializer(), p)).apply() }
+
+    private val prefs = db.apps().prefs().distinctUntilChanged()
+    private val usage = db.apps().usage().map { l -> l.associate { it.app to it.count } }.distinctUntilChanged()
+
+    /** Null until settings, layout and apps have all been read once, so home is drawn complete or not at all. */
+    val home: StateFlow<HomeModel?> = combine(settings.state.filterNotNull(), layout.layout, apps.apps.filterNotNull(), prefs, combine(usage, NotificationDots.counts, ::Pair)) { s, l, a, p, (u, dots) ->
+        val by = p.associateBy { it.app }
+        HomeModel(s, l, a.associate { i -> val k = i.key.toString(); k to (by[k]?.category?.let { c -> AppCategory.entries.firstOrNull { it.name == c } }?.let { i.copy(category = it) } ?: i) },
+            p.mapNotNull { x -> x.label?.let { x.app to it } }.toMap(), dots, p.filter { it.hidden }.map { it.app }.toSet(), u)
+    }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
+
+    init {
+        apps.start()
+        scope.launch { combine(settings.state.filterNotNull().map { IconStyle(it.iconPack, it.iconShape) }.distinctUntilChanged(), prefs, ::Pair).collect { (s, p) -> icons.configure(s, p) } }
+        scope.launch { apps.removed.collect { g -> packs.invalidate(g.pkg); layout.removePackage(g.pkg, g.user).forEach(widgets::release) } }
+        scope.launch { firstLayout() }
+        scope.launch { keepAllAppsOnHome() }
+    }
+
+    private suspend fun firstLayout() {
+        val s = settings.current(); val list = apps.apps.filterNotNull().first()
+        if (layout.isEmpty() && !layout.recoverIfEmpty(s.columns, s.rows)) {
+            val pm = app.packageManager
+            fun first(vararg i: Intent): AppKey? = i.firstNotNullOfOrNull { x -> pm.resolveActivity(x, 0)?.activityInfo?.packageName?.let { p -> list.firstOrNull { it.key.pkg == p && !it.isWork }?.key } }
+            val dock = listOfNotNull(first(Intent(Intent.ACTION_DIAL)), first(Intent(AlarmClock.ACTION_SHOW_ALARMS)), first(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))).distinct()
+            val picks = listOfNotNull(first(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:"))), first(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"))), first(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))), first(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0"))),
+                list.firstOrNull { it.key.pkg == "com.android.vending" }?.key, first(Intent(android.provider.Settings.ACTION_SETTINGS))) + listOf(AppCategory.PHOTOS, AppCategory.AUDIO, AppCategory.PRODUCTIVITY).mapNotNull { c -> list.firstOrNull { it.category == c && !it.isWork }?.key }
+            layout.seed(dock, picks.distinct().filter { it !in dock }.take(8), s.columns, s.rows)
+        } else layout.repair(s.columns, s.rows)
+        // Ids left over from a crash between "bind" and "save" would otherwise leak.
+        val used = db.layout().itemsNow().map { it.widgetId }.filter { it != 0 }.toSet()
+        withContext(Dispatchers.IO) { widgets.releaseOrphans(used) }
+    }
+
+    /** In "Home Screen only" mode every visible app has a place on a page, new ones included. */
+    private suspend fun keepAllAppsOnHome() {
+        home.filterNotNull().map { m -> if (m.settings.drawer != DrawerLayout.HOME_ONLY) null else m.visible.map { it.key.toString() } }.distinctUntilChanged().collectLatest { all ->
+            if (all == null) return@collectLatest
+            val s = settings.current(); val have = db.layout().itemsNow().filter { it.type == ItemType.APP }.mapNotNull { it.app }.toSet()
+            all.filter { it !in have }.forEach { layout.add(ItemEntity(type = ItemType.APP, container = Container.DESKTOP, app = it), s.columns, s.rows) }
+        }
+    }
+
+    fun trim(level: Int) { icons.trim(level); if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND && gemmaEngine.isInitialized()) gemmaEngine.value.release() }
+
+    fun settingsDeps() = SettingsDeps(settings, apps, icons, layout, db.apps(), weather, nano, gemma, BackupManager(settings, layout, db, tasks), Flavor.access, Flavor.FULL, "Version ${BuildInfo.name(app)}",
+        app.resources.openRawResource(R.raw.licences).bufferedReader().use { it.readText() }, scope, { wallpaperVersion.value++ }, { layout.addPage(PageKind.SMART, 0) }, { settings.current().let { layout.repair(it.columns, it.rows) } })
+}
+
+private object BuildInfo { fun name(c: Context) = runCatching { c.packageManager.getPackageInfo(c.packageName, 0).versionName }.getOrNull().orEmpty() }

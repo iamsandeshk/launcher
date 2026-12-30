@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ImageBitmap
 import com.uxlancher.launcher.core.AppInfo
 import com.uxlancher.launcher.core.GridRect
 import com.uxlancher.launcher.core.HomeLayout
@@ -50,8 +51,12 @@ interface HomeActions {
     fun uninstall(app: AppInfo)
     fun hide(app: AppInfo)
     fun addToHome(app: AppInfo)
-    fun addPage(): Unit
+    fun addPage()
     fun unstack(stackId: Long, childId: Long)
+    fun openDrawer()
+    fun addShortcut(s: ShortcutInfo)
+    /** The picture of a pinned shortcut, or null to fall back to the app's icon. */
+    suspend fun shortcutImage(item: ItemEntity): ImageBitmap?
 }
 
 @Stable

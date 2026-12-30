@@ -37,6 +37,7 @@ data class LauncherSettings(
     val columns: Int = 4,
     val rows: Int = 6,
     val dockCount: Int = 4,
+    val dockAppsButton: Boolean = true,
     val layoutLocked: Boolean = false,
     val transition: PageTransition = PageTransition.SLIDE,
     // Icons

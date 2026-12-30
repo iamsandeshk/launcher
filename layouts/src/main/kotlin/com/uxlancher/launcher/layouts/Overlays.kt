@@ -72,6 +72,7 @@ import com.uxlancher.launcher.design.GlassCard
 import com.uxlancher.launcher.design.Glyph
 import com.uxlancher.launcher.design.Glyphs
 import com.uxlancher.launcher.design.LocalUx
+import com.uxlancher.launcher.design.RoundButton
 import com.uxlancher.launcher.design.Springs
 import com.uxlancher.launcher.design.pressable
 import com.uxlancher.launcher.widgets.AppIcon
@@ -117,7 +118,7 @@ fun ItemPopup(m: HomeModel, st: HomeState, act: HomeActions, onPicked: () -> Uni
         }.width(248.dp), 26.dp, ux.glassStrong) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
                 Text(m.label(i), Modifier.padding(horizontal = 18.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge, color = ux.inkSoft, maxLines = 1)
-                for (s in shortcuts) key(s.id) { PopupRow(null, (s.shortLabel ?: s.longLabel ?: "").toString(), false, { Box(Modifier.size(24.dp)) { AppIcon(app, 24.dp) } }) { st.drag.dismissMenu(); act.launchShortcut(s, src); onPicked() } }
+                for (s in shortcuts) key(s.id) { PopupRow(null, (s.shortLabel ?: s.longLabel ?: "").toString(), false, { Box(Modifier.size(24.dp)) { AppIcon(app, 24.dp) } }, trail = if (locked) null else ({ RoundButton(Glyphs.Plus, "Add to Home", size = 40.dp) { st.drag.dismissMenu(); act.addShortcut(s) } })) { st.drag.dismissMenu(); act.launchShortcut(s, src); onPicked() } }
                 if (shortcuts.isNotEmpty()) Box(Modifier.padding(horizontal = 18.dp, vertical = 5.dp).fillMaxWidth().heightIn(max = 1.dp).background(ux.inkSoft.copy(alpha = 0.25f)).size(1.dp))
                 for (e in entries) PopupRow(e.icon, e.text, e.danger) { st.drag.dismissMenu(); e.run() }
             }
@@ -126,11 +127,11 @@ fun ItemPopup(m: HomeModel, st: HomeState, act: HomeActions, onPicked: () -> Uni
 }
 
 @Composable
-private fun PopupRow(icon: ImageVector?, text: String, danger: Boolean, lead: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
+private fun PopupRow(icon: ImageVector?, text: String, danger: Boolean, lead: (@Composable () -> Unit)? = null, trail: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     val c = if (danger) (if (LocalUx.current.dark) Color(0xFFFF9AA2) else Color(0xFFB3141F)) else LocalUx.current.ink
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).pressable(onClick = onClick).padding(horizontal = 18.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
         if (icon != null) Glyph(icon, null, size = 22.dp, tint = c) else lead?.invoke()
-        Text(text, color = c, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+        Text(text, Modifier.weight(1f), color = c, style = MaterialTheme.typography.bodyLarge, maxLines = 1); trail?.invoke()
     }
 }
 

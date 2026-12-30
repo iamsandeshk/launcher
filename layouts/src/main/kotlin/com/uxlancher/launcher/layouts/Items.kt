@@ -2,6 +2,7 @@ package com.uxlancher.launcher.layouts
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -22,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -31,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -108,12 +111,13 @@ fun ItemLabel(text: String, size: Float, light: Boolean, modifier: Modifier = Mo
     color = if (light) Color.White else LocalUx.current.ink, style = MaterialTheme.typography.labelMedium.copy(shadow = if (light) Shadow(Color(0x99000000), Offset(0f, 1.5f), 5f) else null))
 
 @Composable
-fun IconWithLabel(app: AppInfo?, label: String, size: Dp, showLabel: Boolean, labelSize: Float, light: Boolean, badge: Int, modifier: Modifier = Modifier, selected: Boolean? = null, mono: Boolean = false, shortcut: ItemEntity? = null) {
+fun IconWithLabel(app: AppInfo?, label: String, size: Dp, showLabel: Boolean, labelSize: Float, light: Boolean, badge: Int, modifier: Modifier = Modifier, selected: Boolean? = null, mono: Boolean = false, shortcut: ItemEntity? = null, image: ImageBitmap? = null) {
     Column(modifier, Arrangement.Center, Alignment.CenterHorizontally) {
         Box {
             if (mono) Box(Modifier.size(size).clip(CircleShape).background(LocalUx.current.pill.copy(alpha = if (LocalUx.current.dark) 0.16f else 0.14f)), Alignment.Center) { AppIcon(app, size, mono = true) }
+            else if (image != null) Image(image, null, Modifier.size(size).clip(CircleShape).background(Color.White))
             else AppIcon(app, size)
-            if (shortcut != null) Box(Modifier.align(Alignment.BottomEnd).size(size * 0.36f).clip(CircleShape).background(Color.White), Alignment.Center) { Glyph(Glyphs.Shortcut, null, size = size * 0.26f, tint = Color(0xFF0B0D12)) }
+            if (shortcut != null && !mono) Box(Modifier.align(Alignment.BottomEnd).size(size * 0.38f).clip(CircleShape).background(Color.White), Alignment.Center) { if (image != null) AppIcon(app, size * 0.32f) else Glyph(Glyphs.Shortcut, null, size = size * 0.26f, tint = Color(0xFF0B0D12)) }
             Dot(badge, (size * 0.24f).coerceAtLeast(9.dp), Modifier.align(Alignment.TopEnd))
             if (selected != null) Box(Modifier.align(Alignment.TopStart).offset((-4).dp, (-4).dp).size(22.dp).clip(CircleShape).background(if (selected) LocalUx.current.accent else Color(0x66FFFFFF)).border(1.5.dp, Color.White, CircleShape), Alignment.Center) {
                 if (selected) Glyph(Glyphs.Check, null, size = 14.dp, tint = if (LocalUx.current.dark) Color.Black else Color.White)
@@ -139,8 +143,9 @@ fun HomeItem(i: ItemEntity, m: HomeModel, st: HomeState, act: HomeActions, size:
     when (i.type) {
         ItemType.APP, ItemType.SHORTCUT -> {
             val app = m.app(i); val label = m.label(i); val badge = if (i.type == ItemType.APP) m.badge(i) else 0
+            val image by produceState<ImageBitmap?>(null, i.shortcutId, app?.updatedAt) { value = if (i.type == ItemType.SHORTCUT) act.shortcutImage(i) else null }
             IconWithLabel(app, label, iconSize, showLabel, m.settings.labelSize, light, badge, modifier.launcherItem(label, badge, sel, { st.bounds[i.id] = iconRect(it, showLabel) },
-                { b -> if (st.selecting) st.toggle(i.id) else if (i.type == ItemType.SHORTCUT) act.launchShortcut(i, iconRect(b, showLabel)) else if (app != null) act.launch(app, iconRect(b, showLabel)) }, ::arm), sel, mono, i.takeIf { it.type == ItemType.SHORTCUT })
+                { b -> if (st.selecting) st.toggle(i.id) else if (i.type == ItemType.SHORTCUT) act.launchShortcut(i, iconRect(b, showLabel)) else if (app != null) act.launch(app, iconRect(b, showLabel)) }, ::arm), sel, mono, i.takeIf { it.type == ItemType.SHORTCUT }, image)
         }
         ItemType.FOLDER -> {
             val kids = m.layout.children(i.id); val label = m.label(i); val badge = m.badge(i)

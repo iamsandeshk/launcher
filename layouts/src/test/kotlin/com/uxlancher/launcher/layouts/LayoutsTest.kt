@@ -48,3 +48,17 @@ class LayoutsTest {
     @Test fun letters() { assertEquals('E', initial("Éclair")); assertEquals('#', initial("1Password")); assertEquals('#', initial("")); assertEquals('Ж', initial("жук")) }
     @Test fun folderIndex() { val g = Rect(0f, 0f, 400f, 200f); assertEquals(0, DropResolver.folderIndex(Offset(10f, 10f), g, 4, 100f, 7)); assertEquals(5, DropResolver.folderIndex(Offset(150f, 150f), g, 4, 100f, 7)); assertEquals(6, DropResolver.folderIndex(Offset(399f, 500f), g, 4, 100f, 7)) }
 }
+
+class SmartCardsTest {
+    private val z = java.time.ZoneId.of("UTC"); private val now = java.time.LocalDateTime.of(2026, 5, 4, 14, 0); private val ms = now.atZone(z).toInstant().toEpochMilli()
+    private val base = SmartModel(now, true, null, emptyList(), true, null, com.uxlancher.launcher.ai.DeviceContext(), 0, LauncherSettings(), false)
+    private fun ev(id: Long, inMin: Int) = com.uxlancher.launcher.ai.Event(id, "E$id", ms + inMin * 60_000L, ms + (inMin + 60) * 60_000L, false)
+    @Test fun order() {
+        assertTrue(SmartCards.build(base, z).single() is SmartCard.Free); assertEquals(SmartCard.Connect, SmartCards.build(base.copy(calendarAllowed = false), z).single())
+        val flow = com.uxlancher.launcher.ai.FlowCard.Greeting("Hi", 0, 0)
+        assertTrue(SmartCards.build(base.copy(flow = flow, events = listOf(ev(1, 30))), z).first() is SmartCard.Upcoming); assertTrue(SmartCards.build(base.copy(flow = flow, events = listOf(ev(1, 300))), z).first() is SmartCard.Flow)
+        val d = com.uxlancher.launcher.ai.DeviceContext(true, 40, "Buds")
+        assertEquals(3, SmartCards.build(base.copy(device = d), z).size); assertEquals(1, SmartCards.build(base.copy(device = d, now = now.withHour(23)), z).size); assertEquals(1, SmartCards.build(base.copy(device = d, settings = LauncherSettings(contextCards = false)), z).size)
+    }
+    @Test fun minutes() { assertEquals("now", SmartCards.inMinutes(5, 10)); assertEquals("in 25 min", SmartCards.inMinutes(25 * 60_000, 0)); assertEquals("in 2 h", SmartCards.inMinutes(120 * 60_000, 0)); assertEquals("in 1 h 5 min", SmartCards.inMinutes(65 * 60_000, 0)); assertEquals("in 1 d", SmartCards.inMinutes(1500L * 60_000, 0)) }
+}

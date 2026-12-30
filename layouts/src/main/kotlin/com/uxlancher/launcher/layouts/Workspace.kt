@@ -55,7 +55,10 @@ import com.uxlancher.launcher.core.GridRect
 import com.uxlancher.launcher.core.ItemEntity
 import com.uxlancher.launcher.core.PageKind
 import com.uxlancher.launcher.design.GlassCard
+import com.uxlancher.launcher.design.Glyph
+import com.uxlancher.launcher.design.Glyphs
 import com.uxlancher.launcher.design.LocalReduceMotion
+import com.uxlancher.launcher.design.pressable
 import com.uxlancher.launcher.design.LocalUx
 import com.uxlancher.launcher.design.Springs
 import com.uxlancher.launcher.gestures.emptySpaceTaps
@@ -142,8 +145,10 @@ fun Dock(m: HomeModel, st: HomeState, act: HomeActions, light: Boolean, modifier
     val target = st.target
     val held = st.drag.payload?.item?.id?.takeIf { st.drag.dragging }
     val icon = 54.dp * m.settings.iconSize.coerceAtMost(1.15f) * (if (m.settings.dockCount > 5) 0.86f else 1f)
-    val body: @Composable () -> Unit = {
-        BoxWithConstraints(Modifier.fillMaxWidth().height(76.dp).onGloballyPositioned { st.dockRect = it.boundsInRoot() }) {
+    val button = m.settings.dockAppsButton && m.settings.drawer != com.uxlancher.launcher.core.DrawerLayout.HOME_ONLY
+    val n = items.count { it.id != held }.coerceAtLeast(1)
+    val body: @Composable () -> Unit = { Row {
+        BoxWithConstraints(Modifier.weight(n.toFloat()).height(76.dp).onGloballyPositioned { st.dockRect = it.boundsInRoot() }) {
             val insert = (target as? DropTarget.Dock)?.index?.takeIf { st.drag.dragging }
             val shown = items.filter { it.id != held }
             val slots = (shown.size + if (insert != null) 1 else 0).coerceAtLeast(1)
@@ -158,7 +163,10 @@ fun Dock(m: HomeModel, st: HomeState, act: HomeActions, light: Boolean, modifier
                 }
             }
         }
-    }
+        if (button) Box(Modifier.weight(1f).height(76.dp).pressable("Open all apps", onClick = act::openDrawer), Alignment.Center) {
+            Box(Modifier.size(icon).clip(CircleShape).background(LocalUx.current.pill.copy(alpha = if (LocalUx.current.dark) 0.16f else 0.14f)), Alignment.Center) { Glyph(Glyphs.Apps, "All apps", size = icon * 0.46f, tint = Color.White) }
+        }
+    } }
     if (solid != null) Box(modifier.clip(RoundedCornerShape(30.dp)).background(solid)) { body() }
     else if (frosted) Box(modifier) { body() }
     else GlassCard(modifier, 30.dp) { body() }
