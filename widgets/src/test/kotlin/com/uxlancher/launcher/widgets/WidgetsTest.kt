@@ -33,6 +33,12 @@ class WidgetsTest {
     }
     @Test fun absurdScaleIsIgnored() = assertEquals(1f, parse("""<r><scale factor="900"/></r>""").scale)
 
+    /** Without a themed layer the dock shows the artwork in white, not a disc. */
+    @Test fun dockGlyphFallsBackToTheForeground() {
+        val dot = android.graphics.drawable.InsetDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.BLUE), 0.4f)
+        val b = IconRenderer.render(android.graphics.drawable.AdaptiveIconDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.RED), dot), 96, IconShape.CIRCLE, mono = true)
+        assertEquals(0, android.graphics.Color.alpha(b.getPixel(12, 48))); val m = b.getPixel(48, 48); assertTrue(android.graphics.Color.alpha(m) > 100); assertTrue(android.graphics.Color.red(m) > 240 && android.graphics.Color.blue(m) > 240)
+    }
     @Test fun shapesMaskTheCorners() {
         val d = AdaptiveIconDrawable(ColorDrawable(Color.RED), ColorDrawable(Color.TRANSPARENT))
         for (s in IconShape.entries - IconShape.ORIGINAL) {

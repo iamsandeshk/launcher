@@ -79,7 +79,7 @@ object IconRenderer {
         listOfNotNull(d.background, d.foreground).forEach { it.setBounds(-e, -e, px + e, px + e); it.draw(c) }
     }
 
-    /** White glyph for the frosted dock: the app's own monochrome layer if it has one, otherwise a bright greyscale icon. */
+    /** White glyph for the frosted dock: the app's own monochrome layer if it has one, else its foreground in white, else a bright greyscale icon. */
     private fun drawMono(c: Canvas, d: Drawable, px: Int) {
         val m = if (Build.VERSION.SDK_INT >= 33) (d as? AdaptiveIconDrawable)?.monochrome else null
         if (m != null) {
@@ -88,12 +88,27 @@ object IconRenderer {
             g.setBounds(-e, -e, px + e, px + e); g.draw(c)
             return
         }
+        val art = (d as? AdaptiveIconDrawable)?.foreground
+        if (art != null) {
+            val e = (px * 0.10f).toInt(); val b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+            art.setBounds(-e, -e, px + e, px + e); art.draw(Canvas(b))
+            val used = coverage(b)
+            if (used in 0.05f..0.62f) {
+                // White, and a little fainter where the artwork is dark, so inner details stay visible.
+                val white = ColorMatrix(floatArrayOf(0f, 0f, 0f, 0f, 255f, 0f, 0f, 0f, 0f, 255f, 0f, 0f, 0f, 0f, 255f, 0.10f, 0.34f, 0.05f, 0.50f, 0f))
+                c.drawBitmap(b, 0f, 0f, Paint().apply { colorFilter = ColorMatrixColorFilter(white) }); b.recycle(); return
+            }
+            b.recycle()
+        }
         val src = render(d, px, IconShape.CIRCLE)
         val grey = ColorMatrix().apply { setSaturation(0f); postConcat(ColorMatrix(floatArrayOf(.7f, 0f, 0f, 0f, 76f, 0f, .7f, 0f, 0f, 76f, 0f, 0f, .7f, 0f, 76f, 0f, 0f, 0f, .85f, 0f))) }
         val i = px * 0.16f
         c.drawBitmap(src, null, android.graphics.RectF(i, i, px - i, px - i), Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = ColorMatrixColorFilter(grey) })
         src.recycle()
     }
+
+    /** How much of the picture is painted, from 0 to 1. A full-bleed layer would only make a white disc. */
+    private fun coverage(b: Bitmap): Float { var n = 0; for (y in 0 until 24) for (x in 0 until 24) if (Color.alpha(b.getPixel(x * b.width / 24, y * b.height / 24)) > 128) n++; return n / 576f }
 
     /** Legacy icons which already fill their square need no plate behind them. */
     private fun looksFull(d: Drawable): Boolean {

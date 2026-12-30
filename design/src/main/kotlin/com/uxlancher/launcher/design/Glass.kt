@@ -98,8 +98,10 @@ fun Modifier.liquidGlass(radius: Dp, tint: Color = LocalUx.current.glassTint, ed
         .clip(shape)
         .drawWithContent {
             if (backdrop.ready && size.width >= 1f && size.height >= 1f) {
-                // Read the live position: parents may be moved by graphicsLayer without a new layout pass.
-                val pos = coords?.takeIf { it.isAttached }?.positionInRoot() ?: at
+                // Reading `at` redraws the glass whenever it is placed somewhere else. The live position is more exact:
+                // parents may also be moved by graphicsLayer, without a new layout pass.
+                val placed = at
+                val pos = coords?.takeIf { it.isAttached }?.positionInRoot() ?: placed
                 val shift = backdrop.origin - pos
                 layer.record(size = IntSize(size.width.roundToInt(), size.height.roundToInt())) { translate(shift.x, shift.y) { drawLayer(backdrop.layer) } }
                 layer.renderEffect = effects.get(level, size, radiusPx.coerceAtMost(size.minDimension / 2), blurPx, config.refraction, px, dark)

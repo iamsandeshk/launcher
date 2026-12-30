@@ -13,7 +13,6 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import androidx.compose.ui.geometry.Rect
@@ -38,14 +37,13 @@ class MainActivity : ComponentActivity(), HomeActions {
     private val g by lazy { graph }
     private val s get() = g.settings.state.value ?: LauncherSettings()
     private var launched: String? = null
-    private var visible = false
 
     // A widget which is being bound or configured. Saved, because the system may close home meanwhile.
     private var widgetId = 0; private var widgetItem: ItemEntity? = null; private var widgetTarget: Triple<Long, Int, Int>? = null; private var widgetStack = 0L
     private val bind = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { if (it.resultCode == Activity.RESULT_OK) configureWidget() else dropWidget() }
 
     override fun onCreate(b: Bundle?) {
-        super.onCreate(b); enableEdgeToEdge()
+        super.onCreate(b); fullBleed()
         window.setFormat(PixelFormat.TRANSLUCENT); fastestDisplayMode()
         b?.let { widgetId = it.getInt("wid"); widgetStack = it.getLong("wstack"); widgetItem = it.getString("witem")?.let { j -> runCatching { LauncherJson.decodeFromString(ItemEntity.serializer(), j) }.getOrNull() }; it.getLongArray("wat")?.let { a -> widgetTarget = Triple(a[0], a[1].toInt(), a[2].toInt()) } }
         setContent { Themed(g) { set -> SystemWallpaper(set.wallpaper == "system"); LauncherRoot(g, ui, this) } }
@@ -56,7 +54,7 @@ class MainActivity : ComponentActivity(), HomeActions {
 
     /** Asks for the highest refresh rate at the current resolution. Displays which adapt by themselves still slow down when idle. */
     private fun fastestDisplayMode() {
-        @Suppress("DEPRECATION") val d = (if (Build.VERSION.SDK_INT >= 30) display else windowManager.defaultDisplay) ?: return
+        @Suppress("DEPRECATION") val d = (if (Build.VERSION.SDK_INT >= 30) runCatching { display }.getOrNull() else windowManager.defaultDisplay) ?: return
         val now = d.mode; val best = d.supportedModes.filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }.maxByOrNull { it.refreshRate } ?: return
         if (best.refreshRate > now.refreshRate + 1) window.attributes = window.attributes.apply { preferredDisplayModeId = best.modeId }
     }
@@ -70,7 +68,8 @@ class MainActivity : ComponentActivity(), HomeActions {
         if (i.action == SEARCH) { ui.openSearch(i.getStringExtra("q").orEmpty()); return }
         val contract = ReturnContract.from(i)
         if (first) { contract?.answer(null) { }; return }
-        val wasHere = visible
+        // Android pauses a visible activity before it delivers the intent, so the lifecycle cannot tell; focus and this flag can.
+        val wasHere = hasWindowFocus() && i.flags and Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT == 0
         ui.home(reset = wasHere && launched == null)
         if (contract != null) {
             val item = g.home.value?.let { m -> val key = AppKey(contract.component.packageName, contract.component.className, g.apps.serial(contract.user)); ui.findIcon(m, key.toString()) ?: ui.findIcon(m) { it.app?.startsWith(contract.component.packageName + "/") == true } }
@@ -83,8 +82,7 @@ class MainActivity : ComponentActivity(), HomeActions {
     }
 
     override fun onStart() { super.onStart(); g.widgets.start(); g.weather.refreshIfStale(); val key = launched; launched = null; if (key != null) g.home.value?.let { m -> ui.findIcon(m, key)?.let { ui.settle = it.id } } }
-    override fun onResume() { super.onResume(); visible = true; ui.resumes++ }
-    override fun onPause() { visible = false; super.onPause() }
+    override fun onResume() { super.onResume(); ui.resumes++ }
     override fun onStop() { super.onStop(); g.widgets.stop(); ui.st.drag.cancel(); ui.closeDrawerNow() }
     override fun onConfigurationChanged(c: android.content.res.Configuration) { super.onConfigurationChanged(c); g.apps.refresh() }
 

@@ -130,7 +130,7 @@ private fun WidgetPreview(i: AppWidgetProviderInfo, s: WidgetSpan, st: HomeState
     val img by produceState<ImageBitmap?>(null, i) { value = withContext(Dispatchers.IO) { runCatching { (i.loadPreviewImage(ctx, 0) ?: i.loadIcon(ctx, 0))?.let { d -> val w = d.intrinsicWidth.coerceIn(1, 480); d.toBitmap(w, (w.toFloat() * d.intrinsicHeight.coerceAtLeast(1) / d.intrinsicWidth.coerceAtLeast(1)).toInt().coerceIn(1, 480)).asImageBitmap() } }.getOrNull() } }
     val item = ItemEntity(type = ItemType.WIDGET, container = Container.DESKTOP, w = s.w, h = s.h, title = label, widgetProvider = i.provider.flattenToString())
     Column(Modifier.width(156.dp).launcherItem("$label, ${s.w} by ${s.h}. Tap to add, hold to drag", onTap = { onPick(s) }, onLong = { b, p -> if (p == null) onPick(s) else st.drag.arm(DragPayload(item, null, true), b, p) }), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxWidth().height(124.dp).clip(RoundedCornerShape(20.dp)).background(ux.drawerField).padding(10.dp), Alignment.Center) { img?.let { Image(it, null, contentScale = ContentScale.Fit) } }
+        Box(Modifier.fillMaxWidth().height(124.dp).clip(RoundedCornerShape(20.dp)).background(if (ux.dark) ux.drawerField else Color(0xFFAEB6C8)).padding(10.dp), Alignment.Center) { img?.let { Image(it, null, contentScale = ContentScale.Fit) } }
         Text(label, Modifier.padding(top = 6.dp), color = ux.ink, style = MaterialTheme.typography.labelLarge, maxLines = 2, textAlign = TextAlign.Center); Text("${s.w} × ${s.h}", color = ux.inkSoft, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium)
     }
 }

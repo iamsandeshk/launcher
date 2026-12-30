@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import com.uxlancher.launcher.ai.ActionIntents
 import com.uxlancher.launcher.ai.AssistantAction
 import com.uxlancher.launcher.core.AppInfo
@@ -12,6 +14,9 @@ import com.uxlancher.launcher.layouts.HomeModel
 import com.uxlancher.launcher.search.SearchEngine
 import kotlinx.coroutines.launch
 import java.time.ZoneId
+
+/** Draws behind the system bars, without the strip Android puts behind three-button navigation. */
+fun ComponentActivity.fullBleed() { enableEdgeToEdge(); if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false }
 
 fun Context.toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
 

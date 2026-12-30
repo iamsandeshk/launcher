@@ -7,7 +7,6 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
@@ -36,7 +35,7 @@ fun Themed(g: Graph, content: @Composable (LauncherSettings) -> Unit) { val s = 
 class SettingsActivity : ComponentActivity() {
     private var route by mutableStateOf("")
     override fun onCreate(b: Bundle?) {
-        super.onCreate(b); enableEdgeToEdge(); route = intent.getStringExtra(ROUTE).orEmpty(); val deps = graph.settingsDeps()
+        super.onCreate(b); fullBleed(); route = intent.getStringExtra(ROUTE).orEmpty(); val deps = graph.settingsDeps()
         setContent { Themed(graph) { s -> BarColours(this, com.uxlancher.launcher.design.LocalUx.current.dark); key(route) { SettingsScreen(deps, route) { finish() } } } }
     }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); route = i.getStringExtra(ROUTE).orEmpty() }
@@ -46,7 +45,7 @@ class SettingsActivity : ComponentActivity() {
 /** "Ask UX" in the text selection menu and in the share sheet. */
 class ShareActivity : ComponentActivity() {
     override fun onCreate(b: Bundle?) {
-        super.onCreate(b); enableEdgeToEdge()
+        super.onCreate(b); fullBleed()
         val text = (intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT) ?: intent.getCharSequenceExtra(Intent.EXTRA_TEXT))?.toString()?.trim()?.take(8000)
         if (text.isNullOrEmpty()) { toast("There is no text to work with."); finish(); return }
         val g = graph
@@ -58,7 +57,7 @@ class ShareActivity : ComponentActivity() {
 /** Another app asked to put a shortcut or widget on home. Nothing is added before the user taps. */
 class PinActivity : ComponentActivity() {
     override fun onCreate(b: Bundle?) {
-        super.onCreate(b); enableEdgeToEdge(); val g = graph
+        super.onCreate(b); fullBleed(); val g = graph
         val r = runCatching { getSystemService(LauncherApps::class.java).getPinItemRequest(intent) }.getOrNull()
         if (r == null || !r.isValid) { finish(); return }
         val shortcut = if (r.requestType == LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT) r.shortcutInfo else null
