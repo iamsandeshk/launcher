@@ -40,8 +40,9 @@ The app was built and tested in a container with a slow software emulator (Andro
 - 120 Hz and smoothness, the open-from-icon and return-to-icon animations, tilt parallax, photo depth, dynamic colour
 - Weather, city search and exchange rates against the real services
 - Gemini Nano, the Gemma download and answers, voice input
-- Work profile, app shortcuts, pinned shortcuts, third-party icon packs, widgets with a setup screen
+- Work profile, opening a shortcut, uninstalling from the popup, icon packs from the store (only a small test pack was used), one icon per app, widgets with a setup screen
 - Contacts, file and message search with real data; notification dots; reminders
-- Hiding apps and the Home Screen only mode, "Ask UX Launcher" on selected text
+- Swipes in the first seconds after a cold start: on the slow emulator the first one was sometimes missed
+- The speed gained from the baseline profile
 - The look of the glass fallbacks on Android 12 and older
 - TalkBack, battery use over a day, and any Android version other than 14 (UI tests ran as Android 15)

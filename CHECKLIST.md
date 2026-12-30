@@ -10,7 +10,7 @@ How each item was checked:
 ## Builds
 | Feature | Checked |
 | --- | --- |
-| `full` and `play`, debug and release (R8) | Built. `full` release: E |
+| `full` and `play`, release (R8) | Both E |
 | `play` without SMS, all-files or accessibility | Permissions of the built APK listed |
 | Lint | 0 errors |
 
@@ -21,7 +21,7 @@ How each item was checked:
 | Bubble drawer with search on top and dock below | T S E |
 | Glass: AGSL refraction (13+) | T (compiles) S E |
 | Glass: blur (12) and tint (below) | T (choice of level only) |
-| Light and dark | T (contrast) S |
+| Light and dark, switched while running | T S E |
 | Dynamic colour | B |
 
 ## Launcher
@@ -29,12 +29,15 @@ How each item was checked:
 | --- | --- |
 | Setup and default Home app | T S E |
 | Apps, open, app info | T E |
-| App shortcuts, pinned shortcuts | B |
-| Work profile, install, update, remove | T (layout clean-up only), rest B |
+| App shortcuts in the popup, pinned with + | E |
+| Opening a shortcut | B |
+| App installed or removed | T E |
+| Uninstall from the popup, work profile | B |
 | Widgets: add with Android's permission dialog, live updates | E |
 | Widgets: stack, resize, unstack, set up again | T (logic) |
 | Widgets: own configuration screen | B |
-| Icon packs, one icon per app | T (pack parsing), rest B |
+| Icon pack: choose, remove, install again | T E (a small test pack) |
+| One icon per app | B |
 | Shapes, sizes, labels | T S |
 | Notification dots | S, listener B |
 | Wallpapers, parallax | S, tilt and photo depth B |
@@ -59,9 +62,9 @@ How each item was checked:
 ## Layouts
 | Feature | Checked |
 | --- | --- |
-| App Library, A–Z, vertical grid, paged grid, bubble cloud | S (bubble cloud also E) |
-| Home Screen only | B |
-| Hide apps | B |
+| App Library, A–Z, vertical grid, paged grid, bubble cloud | S (App Library and bubble cloud also E) |
+| Home Screen only | E |
+| Hide apps | E |
 
 ## Animation
 | Feature | Checked |
@@ -89,7 +92,7 @@ How each item was checked:
 | Voice | B |
 | Clipboard chips, only when focused, never stored | T |
 | Shared text: chips, never acts by itself | T S |
-| "Ask UX Launcher" on selected text | B |
+| "Ask UX Launcher" on selected text | E |
 | Daily flow, evening review, quiet hours | T |
 | Cards for events, charging, headphones | T |
 | Reminders | B |
@@ -109,4 +112,4 @@ How each item was checked:
 | Contrast (WCAG AA), labels, actions for TalkBack | T (contrast, labels), TalkBack itself B |
 | Memory | About 40 MB PSS on the emulator |
 | Idle work | 1 frame drawn in about 20 seconds at rest |
-| Baseline profile | PROFILE_STATE |
+| Baseline profile | Recorded on the emulator in one pass (19,941 rules) and packed in both releases. Its speed gain was not measured |

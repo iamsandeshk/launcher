@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -64,6 +66,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.uxlancher.launcher.core.AppInfo
 import com.uxlancher.launcher.core.Container
 import com.uxlancher.launcher.core.ItemType
 import com.uxlancher.launcher.core.PageKind
@@ -118,7 +121,7 @@ fun ItemPopup(m: HomeModel, st: HomeState, act: HomeActions, onPicked: () -> Uni
         }.width(248.dp), 26.dp, ux.glassStrong) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
                 Text(m.label(i), Modifier.padding(horizontal = 18.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge, color = ux.inkSoft, maxLines = 1)
-                for (s in shortcuts) key(s.id) { PopupRow(null, (s.shortLabel ?: s.longLabel ?: "").toString(), false, { Box(Modifier.size(24.dp)) { AppIcon(app, 24.dp) } }, trail = if (locked) null else ({ RoundButton(Glyphs.Plus, "Add to Home", size = 40.dp) { st.drag.dismissMenu(); act.addShortcut(s) } })) { st.drag.dismissMenu(); act.launchShortcut(s, src); onPicked() } }
+                for (s in shortcuts) key(s.id) { PopupRow(null, (s.shortLabel ?: s.longLabel ?: "").toString(), false, { ShortcutIcon(s, app, act) }, trail = if (locked) null else ({ RoundButton(Glyphs.Plus, "Add to Home", size = 40.dp) { st.drag.dismissMenu(); act.addShortcut(s) } })) { st.drag.dismissMenu(); act.launchShortcut(s, src); onPicked() } }
                 if (shortcuts.isNotEmpty()) Box(Modifier.padding(horizontal = 18.dp, vertical = 5.dp).fillMaxWidth().heightIn(max = 1.dp).background(ux.inkSoft.copy(alpha = 0.25f)).size(1.dp))
                 for (e in entries) PopupRow(e.icon, e.text, e.danger) { st.drag.dismissMenu(); e.run() }
             }
@@ -217,4 +220,11 @@ fun BoxScope.SelectionBar(m: HomeModel, st: HomeState, act: HomeActions, pageId:
             }
         }
     }
+}
+
+/** The shortcut's own picture; the app's icon stands in when it has none. */
+@Composable
+private fun ShortcutIcon(s: ShortcutInfo, app: AppInfo?, act: HomeActions) {
+    val image by produceState<ImageBitmap?>(null, s.id) { value = act.shortcutImage(s) }
+    Box(Modifier.size(24.dp)) { image?.let { Image(it, null, Modifier.fillMaxSize().clip(CircleShape)) } ?: AppIcon(app, 24.dp) }
 }

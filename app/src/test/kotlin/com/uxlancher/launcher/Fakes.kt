@@ -59,6 +59,7 @@ class FakeActions : HomeActions {
     override fun openDrawer() { log += "drawer" }
     override fun addShortcut(s: ShortcutInfo) { log += "pin" }
     override suspend fun shortcutImage(item: ItemEntity): ImageBitmap? = null
+    override suspend fun shortcutImage(s: ShortcutInfo): ImageBitmap? = null
 }
 class FakeSmart(val log: MutableList<String> = ArrayList()) : SmartActions {
     override fun clock() { log += "clock" }; override fun weather() { log += "weather" }; override fun event(e: Event) { log += "event" }; override fun directions(place: String) { log += "directions $place" }

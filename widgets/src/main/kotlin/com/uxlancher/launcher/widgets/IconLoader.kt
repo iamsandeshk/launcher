@@ -169,6 +169,11 @@ class IconLoader(private val context: Context, private val apps: AppRepository, 
         this.style = style; overrides = o
         clear()
     }
+    /** Draws everything again if [pkg] is an icon pack in use. The choice is kept, so a pack that comes back is used again. */
+    fun packageChanged(pkg: String) {
+        if (pkg != style.pack && overrides.values.none { it.iconPack == pkg }) return
+        packs.invalidate(pkg); clear()
+    }
     fun clear() { version.value = generation.incrementAndGet(); cache.evictAll() }
     fun trim(level: Int) {
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) cache.evictAll()

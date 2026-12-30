@@ -74,7 +74,8 @@ class Graph(private val app: Application) {
     init {
         apps.start()
         scope.launch { combine(settings.state.filterNotNull().map { IconStyle(it.iconPack, it.iconShape) }.distinctUntilChanged(), prefs, ::Pair).collect { (s, p) -> icons.configure(s, p) } }
-        scope.launch { apps.removed.collect { g -> packs.invalidate(g.pkg); layout.removePackage(g.pkg, g.user).forEach(widgets::release) } }
+        scope.launch { apps.changed.collect(icons::packageChanged) }
+        scope.launch { apps.removed.collect { g -> layout.removePackage(g.pkg, g.user).forEach(widgets::release) } }
         scope.launch { firstLayout() }
         scope.launch { keepAllAppsOnHome() }
     }

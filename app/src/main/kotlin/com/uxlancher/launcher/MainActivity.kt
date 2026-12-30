@@ -102,7 +102,8 @@ class MainActivity : ComponentActivity(), HomeActions {
     override fun launchShortcut(s: ShortcutInfo, bounds: Rect) { if (!g.apps.launchShortcut(s.`package`, s.id, s.userHandle, window.decorView, bounds.toAndroid().orNull())) toast("This shortcut is not available.") }
     override suspend fun shortcuts(app: AppInfo) = g.apps.shortcuts(app.key.pkg, app.userHandle)
     override suspend fun shortcutImage(item: ItemEntity): ImageBitmap? { val k = item.appKey ?: return null; val u = g.apps.user(k.user) ?: return null
-        return g.apps.shortcuts(k.pkg, u, pinnedOnly = true).firstOrNull { it.id == item.shortcutId }?.let { withContext(Dispatchers.IO) { g.apps.shortcutIcon(it)?.toBitmap(192, 192)?.asImageBitmap() } } }
+        return g.apps.shortcuts(k.pkg, u, pinnedOnly = true).firstOrNull { it.id == item.shortcutId }?.let { shortcutImage(it) } }
+    override suspend fun shortcutImage(s: ShortcutInfo): ImageBitmap? = withContext(Dispatchers.IO) { g.apps.shortcutIcon(s)?.toBitmap(192, 192)?.asImageBitmap() }
     override fun addShortcut(s: ShortcutInfo) = edit { val u = g.apps.serial(s.userHandle); val key = g.apps.apps.value?.firstOrNull { it.key.pkg == s.`package` && it.key.user == u }?.key ?: return@edit
         if (g.apps.pinShortcut(s)) { g.layout.add(ItemEntity(type = ItemType.SHORTCUT, container = Container.DESKTOP, app = key.toString(), shortcutId = s.id, title = (s.shortLabel ?: s.longLabel)?.toString()), it.columns, it.rows, ui.pageId); toast("Added to Home.") } else toast("Android did not allow this.") }
     override fun openDrawer() = ui.openDrawer()

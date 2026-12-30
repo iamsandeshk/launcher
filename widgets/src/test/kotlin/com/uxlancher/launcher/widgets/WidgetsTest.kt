@@ -8,7 +8,11 @@ import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.ColorDrawable
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import com.uxlancher.launcher.core.AppPref
+import com.uxlancher.launcher.core.AppRepository
 import com.uxlancher.launcher.core.IconShape
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,5 +63,16 @@ class WidgetsTest {
         assertEquals(WidgetSpan(1, 1, 1, 1, false, false), WidgetHost.span(40f, 40f, 0f, 0f, 0, 0, 0, cell, 4, 6))
         val big = WidgetHost.span(900f, 900f, 0f, 0f, 0, 0, 0, cell, 4, 6); assertEquals(4, big.w); assertEquals(6, big.h)
         assertEquals(3, WidgetHost.span(40f, 40f, 0f, 0f, 0, 3, 2, cell, 4, 6).w)
+    }
+
+    /** Icons from a pack must not stay on screen after the pack is updated or removed. */
+    @Test fun iconsAreDrawnAgainWhenTheirPackChanges() {
+        val c = androidx.test.core.app.ApplicationProvider.getApplicationContext<Application>()
+        val l = IconLoader(c, AppRepository(c, CoroutineScope(Dispatchers.Default)), IconPackManager(c))
+        l.configure(IconStyle(pack = "a.pack"), listOf(AppPref("x/y#0", iconPack = "b.pack", iconDrawable = "d")))
+        val v = l.version.value
+        l.packageChanged("other.app"); assertEquals(v, l.version.value)
+        l.packageChanged("a.pack"); assertEquals(v + 1, l.version.value)
+        l.packageChanged("b.pack"); assertEquals(v + 2, l.version.value)
     }
 }

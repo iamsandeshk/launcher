@@ -70,4 +70,14 @@ class HomeActivityTest {
         rule.waitForIdle(); rule.onNodeWithContentDescription("Search").assertIsDisplayed()
         c.pause().stop().destroy()
     }
+
+    @Test fun noStripBehindTheNavigationButtonsAfterDarkModeChanges() {
+        val c = Robolectric.buildActivity(MainActivity::class.java, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)).setup(); val a = c.get()
+        assertFalse(a.window.isNavigationBarContrastEnforced)
+        for (mode in listOf(android.content.res.Configuration.UI_MODE_NIGHT_YES, android.content.res.Configuration.UI_MODE_NIGHT_NO)) {
+            c.configurationChange(android.content.res.Configuration(a.resources.configuration).apply { uiMode = mode or android.content.res.Configuration.UI_MODE_TYPE_NORMAL })
+            shadowOf(Looper.getMainLooper()).idle(); assertSame("handled without a restart", a, c.get()); assertFalse(a.window.isNavigationBarContrastEnforced)
+        }
+        c.pause().stop().destroy()
+    }
 }

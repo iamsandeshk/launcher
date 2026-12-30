@@ -49,15 +49,19 @@ class AppRepository(
     val apps: StateFlow<List<AppInfo>?> = _apps.asStateFlow()
     private val _removed = MutableSharedFlow<PackageGone>(extraBufferCapacity = 32)
     val removed: SharedFlow<PackageGone> = _removed.asSharedFlow()
+    private val _changed = MutableSharedFlow<String>(extraBufferCapacity = 32)
+    /** Packages which were installed, updated or removed. */
+    val changed: SharedFlow<String> = _changed.asSharedFlow()
     private val reload = Channel<Unit>(Channel.CONFLATED)
 
     private val callback = object : LauncherApps.Callback() {
         override fun onPackageRemoved(pkg: String, user: UserHandle) {
-            _removed.tryEmit(PackageGone(pkg, serial(user))); refresh()
+            _removed.tryEmit(PackageGone(pkg, serial(user))); touched(pkg)
         }
-        override fun onPackageAdded(pkg: String, user: UserHandle) = refresh()
-        override fun onPackageChanged(pkg: String, user: UserHandle) = refresh()
+        override fun onPackageAdded(pkg: String, user: UserHandle) = touched(pkg)
+        override fun onPackageChanged(pkg: String, user: UserHandle) = touched(pkg)
         override fun onPackagesAvailable(p: Array<out String>, user: UserHandle, replacing: Boolean) = refresh()
+        private fun touched(pkg: String) { _changed.tryEmit(pkg); refresh() }
         // "Unavailable" is temporary (SD card, update in progress): keep the icons on the home screen.
         override fun onPackagesUnavailable(p: Array<out String>, user: UserHandle, replacing: Boolean) = refresh()
         override fun onPackagesSuspended(p: Array<out String>, user: UserHandle) = refresh()

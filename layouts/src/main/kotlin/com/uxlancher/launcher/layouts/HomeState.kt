@@ -37,6 +37,7 @@ interface HomeActions {
     fun launchShortcut(item: ItemEntity, bounds: Rect)
     fun launchShortcut(s: ShortcutInfo, bounds: Rect)
     suspend fun shortcuts(app: AppInfo): List<ShortcutInfo>
+    suspend fun shortcutImage(s: ShortcutInfo): ImageBitmap?
     fun drop(p: DragPayload, target: DropTarget, selection: List<Long>)
     fun remove(ids: List<Long>)
     fun rename(id: Long, title: String)

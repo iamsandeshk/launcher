@@ -16,7 +16,13 @@ import kotlinx.coroutines.launch
 import java.time.ZoneId
 
 /** Draws behind the system bars, without the strip Android puts behind three-button navigation. */
-fun ComponentActivity.fullBleed() { enableEdgeToEdge(); if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false }
+fun ComponentActivity.fullBleed() {
+    enableEdgeToEdge()
+    if (android.os.Build.VERSION.SDK_INT < 29) return
+    window.isNavigationBarContrastEnforced = false
+    // enableEdgeToEdge turns the strip behind the navigation buttons on again when dark mode changes.
+    addOnConfigurationChangedListener { window.decorView.post { window.isNavigationBarContrastEnforced = false } }
+}
 
 fun Context.toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
 
