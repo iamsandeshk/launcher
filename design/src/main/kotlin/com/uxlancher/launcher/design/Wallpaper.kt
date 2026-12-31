@@ -72,6 +72,12 @@ object WallpaperFiles {
     fun isPhoto(id: String) = id == "photo" || id.startsWith("photo:")
     fun exists(c: Context, id: String = "photo") = file(c, id).exists()
     fun delete(c: Context, id: String) { file(c, id).delete() }
+    /** The photo at about [px] pixels, in ordinary memory. */
+    internal fun small(c: Context, id: String, px: Int): Bitmap? = runCatching {
+        val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }; val path = file(c, id).path; android.graphics.BitmapFactory.decodeFile(path, o)
+        var n = 1; while (minOf(o.outWidth, o.outHeight) / (n * 2) >= px) n *= 2
+        android.graphics.BitmapFactory.decodeFile(path, android.graphics.BitmapFactory.Options().apply { inSampleSize = n })
+    }.getOrNull()
     fun load(c: Context, id: String = "photo"): ImageBitmap? = runCatching { ImageDecoder28.decodeFile(file(c, id)) }.getOrNull()
 
     /** Copies the picked photo in at no more than about 1.3 screens, so a 100 MP picture costs no more than a small one. */
@@ -185,40 +191,42 @@ private class DepthShader {
 
 @Composable
 private fun PresetView(p: Preset, dark: Boolean, scroll: () -> Float, tilt: () -> Offset, depth: Boolean, modifier: Modifier = Modifier) {
+    Canvas(modifier.fillMaxSize()) { paint(p, dark, scroll() - 0.5f, tilt(), depth) }
+}
+
+/** The whole picture. Also used to paint the tiny copy for [rememberFrost]. */
+internal fun DrawScope.paint(p: Preset, dark: Boolean, s: Float = 0f, t: Offset = Offset.Zero, depth: Boolean = true) {
     val c = if (dark) p.dark else p.light
-    Canvas(modifier.fillMaxSize()) {
-        drawRect(Brush.verticalGradient(c))
-        val s = scroll() - 0.5f; val t = tilt()
-        fun layer(z: Float) = if (depth) Offset((-s * 0.16f + t.x * 0.05f) * z * size.width, t.y * 0.03f * z * size.height) else Offset(-s * 0.08f * size.width + t.x * 0.03f * size.width, 0f)
-        when (p.style) {
-            Preset.Style.NONE -> Unit
-            Preset.Style.SILK -> {
-                val k = if (dark) 0.62f else 1f
-                orb(Offset(0.88f, 0.10f), 0.75f, Color.White.copy(alpha = if (dark) 0.07f else 0.70f), layer(0.3f)); orb(Offset(0.05f, 0.40f), 0.70f, Color(0xFF7FB2FF).copy(alpha = 0.40f * k), layer(0.4f))
-                fold(0.30f, 0.055f, 0.2f, 0.34f, Color(0xFF6FA8FF), Color(0xFFA58BFF), 0.42f * k, layer(0.5f)); fold(0.42f, 0.070f, 1.5f, 0.32f, Color(0xFF9C86FF), Color(0xFFFF9BD2), 0.46f * k, layer(0.8f))
-                fold(0.57f, 0.060f, 2.9f, 0.32f, Color(0xFFFF93C4), Color(0xFFFFB38A), 0.52f * k, layer(1.1f)); fold(0.73f, 0.065f, 4.1f, 0.40f, Color(0xFF7D9BFF), Color(0xFFC08BFF), 0.50f * k, layer(1.5f))
-            }
-            Preset.Style.ORBS -> {
-                orb(Offset(0.2f, 0.2f), 0.7f, Color.White.copy(alpha = if (dark) 0.06f else 0.6f), layer(0.4f))
-                orb(Offset(0.85f, 0.55f), 0.6f, lerp(c.last(), Color(0xFF7FA6FF), 0.4f).copy(alpha = 0.5f), layer(0.9f))
-                orb(Offset(0.25f, 0.9f), 0.5f, lerp(c.first(), Color(0xFFFF9BD0), 0.35f).copy(alpha = 0.45f), layer(1.5f))
-            }
-            Preset.Style.RIBBONS -> {
-                val glow = if (dark) 0.55f else 0.75f
-                ribbon(0.24f, 0.10f, 0.4f, Color(0xFF5FE0B8).copy(alpha = 0.34f * glow), layer(0.5f)); ribbon(0.36f, 0.12f, 1.9f, Color(0xFF5BB8F5).copy(alpha = 0.40f * glow), layer(0.9f)); ribbon(0.52f, 0.09f, 3.1f, Color(0xFFB48BF2).copy(alpha = 0.42f * glow), layer(1.4f))
-            }
-            Preset.Style.DROPS -> {
-                drop(Offset(0.80f, 0.16f), 0.30f, Color(0xFF7FA8FF), layer(0.5f)); drop(Offset(0.12f, 0.36f), 0.22f, Color(0xFFF3A6D8), layer(0.8f)); drop(Offset(0.72f, 0.58f), 0.38f, Color(0xFF9B8CFA), layer(1.1f)); drop(Offset(0.22f, 0.86f), 0.30f, Color(0xFF6FD6E8), layer(1.6f))
-            }
-            Preset.Style.STARS -> {
-                orb(Offset(0.8f, 0.2f), 0.7f, Color(0xFF6F7FD8).copy(alpha = 0.22f), layer(0.4f)); orb(Offset(0.1f, 0.9f), 0.8f, Color(0xFF7A4FB0).copy(alpha = 0.16f), layer(0.7f))
-                // Fixed positions from a small pattern: no flicker, nothing to store.
-                for (i in 0 until 70) { val z = 0.4f + (i % 5) * 0.25f; drawCircle(Color.White.copy(alpha = 0.18f + (i * 37 % 50) / 100f), (0.7f + (i % 4) * 0.4f).dp.toPx(), Offset((i * 0.75488f) % 1f * size.width, (i * 0.56984f + 0.013f * (i % 7)) % 1f * size.height) + layer(z)) }
-            }
-            Preset.Style.HILLS -> {
-                orb(Offset(0.72f, 0.26f), 0.22f, Color.White.copy(alpha = if (dark) 0.18f else 0.8f), layer(0.3f))
-                for (i in 0..3) hill(0.56f + i * 0.11f, 0.05f + i * 0.008f, i * 1.7f, lerp(c[1], lerp(c.last(), Color.Black, 0.25f), i / 3f), layer(0.6f + i * 0.55f))
-            }
+    drawRect(Brush.verticalGradient(c))
+    fun layer(z: Float) = if (depth) Offset((-s * 0.16f + t.x * 0.05f) * z * size.width, t.y * 0.03f * z * size.height) else Offset(-s * 0.08f * size.width + t.x * 0.03f * size.width, 0f)
+    when (p.style) {
+        Preset.Style.NONE -> Unit
+        Preset.Style.SILK -> {
+            val k = if (dark) 0.62f else 1f
+            orb(Offset(0.88f, 0.10f), 0.75f, Color.White.copy(alpha = if (dark) 0.07f else 0.70f), layer(0.3f)); orb(Offset(0.05f, 0.40f), 0.70f, Color(0xFF7FB2FF).copy(alpha = 0.40f * k), layer(0.4f))
+            fold(0.30f, 0.055f, 0.2f, 0.34f, Color(0xFF6FA8FF), Color(0xFFA58BFF), 0.42f * k, layer(0.5f)); fold(0.42f, 0.070f, 1.5f, 0.32f, Color(0xFF9C86FF), Color(0xFFFF9BD2), 0.46f * k, layer(0.8f))
+            fold(0.57f, 0.060f, 2.9f, 0.32f, Color(0xFFFF93C4), Color(0xFFFFB38A), 0.52f * k, layer(1.1f)); fold(0.73f, 0.065f, 4.1f, 0.40f, Color(0xFF7D9BFF), Color(0xFFC08BFF), 0.50f * k, layer(1.5f))
+        }
+        Preset.Style.ORBS -> {
+            orb(Offset(0.2f, 0.2f), 0.7f, Color.White.copy(alpha = if (dark) 0.06f else 0.6f), layer(0.4f))
+            orb(Offset(0.85f, 0.55f), 0.6f, lerp(c.last(), Color(0xFF7FA6FF), 0.4f).copy(alpha = 0.5f), layer(0.9f))
+            orb(Offset(0.25f, 0.9f), 0.5f, lerp(c.first(), Color(0xFFFF9BD0), 0.35f).copy(alpha = 0.45f), layer(1.5f))
+        }
+        Preset.Style.RIBBONS -> {
+            val glow = if (dark) 0.55f else 0.75f
+            ribbon(0.24f, 0.10f, 0.4f, Color(0xFF5FE0B8).copy(alpha = 0.34f * glow), layer(0.5f)); ribbon(0.36f, 0.12f, 1.9f, Color(0xFF5BB8F5).copy(alpha = 0.40f * glow), layer(0.9f)); ribbon(0.52f, 0.09f, 3.1f, Color(0xFFB48BF2).copy(alpha = 0.42f * glow), layer(1.4f))
+        }
+        Preset.Style.DROPS -> {
+            drop(Offset(0.80f, 0.16f), 0.30f, Color(0xFF7FA8FF), layer(0.5f)); drop(Offset(0.12f, 0.36f), 0.22f, Color(0xFFF3A6D8), layer(0.8f)); drop(Offset(0.72f, 0.58f), 0.38f, Color(0xFF9B8CFA), layer(1.1f)); drop(Offset(0.22f, 0.86f), 0.30f, Color(0xFF6FD6E8), layer(1.6f))
+        }
+        Preset.Style.STARS -> {
+            orb(Offset(0.8f, 0.2f), 0.7f, Color(0xFF6F7FD8).copy(alpha = 0.22f), layer(0.4f)); orb(Offset(0.1f, 0.9f), 0.8f, Color(0xFF7A4FB0).copy(alpha = 0.16f), layer(0.7f))
+            // Fixed positions from a small pattern: no flicker, nothing to store.
+            for (i in 0 until 70) { val z = 0.4f + (i % 5) * 0.25f; drawCircle(Color.White.copy(alpha = 0.18f + (i * 37 % 50) / 100f), (0.7f + (i % 4) * 0.4f).dp.toPx(), Offset((i * 0.75488f) % 1f * size.width, (i * 0.56984f + 0.013f * (i % 7)) % 1f * size.height) + layer(z)) }
+        }
+        Preset.Style.HILLS -> {
+            orb(Offset(0.72f, 0.26f), 0.22f, Color.White.copy(alpha = if (dark) 0.18f else 0.8f), layer(0.3f))
+            for (i in 0..3) hill(0.56f + i * 0.11f, 0.05f + i * 0.008f, i * 1.7f, lerp(c[1], lerp(c.last(), Color.Black, 0.25f), i / 3f), layer(0.6f + i * 0.55f))
         }
     }
 }

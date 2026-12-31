@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,17 +80,17 @@ fun SettingsScreen(d: SettingsDeps, start: String, onClose: () -> Unit) {
 @Composable
 private fun Root(d: SettingsDeps, s: LauncherSettings, go: (String) -> Unit, back: () -> Unit) = Page("Launcher settings", back) {
     val n = rememberResumes(); var asked by remember { mutableIntStateOf(0) }; val default = remember(n, asked) { d.apps.isDefaultLauncher() }; val ask = rememberDefaultLauncherAsk { asked++ }
-    if (!default) Group { NavRow("Make UX Launcher your Home app", "App shortcuts and the Home button need this.", Glyphs.Hand, onClick = ask) }
-    Group { NavRow("Focus", "Modes, timer and focus time", Glyphs.Focus) { go("focus") }; NavRow("App limits and locks", "Daily time, a pause, screen lock", Glyphs.Hourglass) { go("limits") } }
+    if (!default) Group { NavRow("Make UX Launcher your Home app", "App shortcuts and the Home button need this.", Glyphs.Hand, tile = Color(0xFF0B6BCB), onClick = ask) }
+    Group { NavRow("Focus", "Modes, timer and focus time", Glyphs.Focus, tile = Color(0xFF5B4BC4)) { go("focus") }; NavRow("App limits and locks", "Daily time, a pause, screen lock", Glyphs.Hourglass, tile = Color(0xFFB4520E)) { go("limits") } }
     Group {
-        NavRow("Look and motion", s.theme.title, Glyphs.Sun) { go("look") }; NavRow("Wallpaper", "Backgrounds, photos and depth", Glyphs.Image) { go("wallpaper") }
-        NavRow("Home Screen", "${s.columns} × ${s.rows}, ${s.transition.title}", Glyphs.Pages) { go("home") }; NavRow("Icons", "Icon pack, shape, size and labels", Glyphs.Apps) { go("icons") }
-        NavRow("App drawer", s.drawer.title, Glyphs.Folder) { go("drawer") }; NavRow("Gestures", "Swipes, pinch and double tap", Glyphs.Hand) { go("gestures") }
+        NavRow("Look and motion", s.theme.title, Glyphs.Sun, tile = Color(0xFFA8268B)) { go("look") }; NavRow("Wallpaper", "Backgrounds, photos and depth", Glyphs.Image, tile = Color(0xFF0B7A8F)) { go("wallpaper") }
+        NavRow("Home Screen", "${s.columns} × ${s.rows}, ${s.transition.title}", Glyphs.Pages, tile = Color(0xFF0B6BCB)) { go("home") }; NavRow("Icons", "Icon pack, shape, size and labels", Glyphs.Apps, tile = Color(0xFF5B4BC4)) { go("icons") }
+        NavRow("App drawer", s.drawer.title, Glyphs.Folder, tile = Color(0xFF2E7D4F)) { go("drawer") }; NavRow("Gestures", "Swipes, pinch and double tap", Glyphs.Hand, tile = Color(0xFFB4520E)) { go("gestures") }
     }
     Group {
-        NavRow("Search", "Choose what is searched", Glyphs.Search) { go("search") }; NavRow("Assistant and daily flow", s.aiEngine.title, Glyphs.Spark) { go("assistant") }; NavRow("Weather", s.weatherCity.ifBlank { "Location, city and units" }, Glyphs.Moon) { go("weather") }
+        NavRow("Search", "Choose what is searched", Glyphs.Search, tile = Color(0xFF0B6BCB)) { go("search") }; NavRow("Assistant and daily flow", s.aiEngine.title, Glyphs.Spark, tile = Color(0xFF7A3FC2)) { go("assistant") }; NavRow("Weather", s.weatherCity.ifBlank { "Location, city and units" }, Glyphs.Cloud, tile = Color(0xFF0B7A8F)) { go("weather") }
     }
-    Group { NavRow("Permissions", "What each one is for", Glyphs.Lock) { go("permissions") }; NavRow("Backup and restore", null, Glyphs.Download) { go("backup") }; NavRow("About and licences", d.version, Glyphs.Info) { go("about") } }
+    Group { NavRow("Permissions", "What each one is for", Glyphs.Lock, tile = Color(0xFFB3261E)) { go("permissions") }; NavRow("Backup and restore", null, Glyphs.Download, tile = Color(0xFF2E7D4F)) { go("backup") }; NavRow("About and licences", d.version, Glyphs.Info, tile = Color(0xFF59606F)) { go("about") } }
 }
 
 @Composable

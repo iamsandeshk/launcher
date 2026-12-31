@@ -42,7 +42,7 @@ class ScreenTest {
     @Composable private fun Frame(s: LauncherSettings, content: @Composable () -> Unit) {
         val c = androidx.compose.ui.platform.LocalContext.current
         val icons = remember { IconLoader(c, AppRepository(c, CoroutineScope(Dispatchers.Default)), IconPackManager(c)) { a -> BitmapDrawable(c.resources, tile(NAMES.indexOf(a.label), a.label, 192)) }.also { it.configure(IconStyle("", s.iconShape), emptyList()) } }
-        UxTheme(s) { val b = rememberBackdrop(); CompositionLocalProvider(LocalIcons provides icons, LocalIconShape provides s.iconShape, LocalBackdrop provides b, LocalGlass provides GlassConfig(s.glass, s.glassBlur, s.glassRefraction)) {
+        UxTheme(s) { val b = rememberBackdrop(); CompositionLocalProvider(LocalIcons provides icons, LocalIconShape provides s.iconShape, LocalBackdrop provides b, LocalGlass provides GlassConfig(s.glass, s.glassBlur, s.glassRefraction), com.uxlancher.launcher.design.LocalFrost provides com.uxlancher.launcher.design.rememberFrost(s.wallpaper)) {
             Box(Modifier.fillMaxSize()) { Box(Modifier.fillMaxSize().backdropSource(b)) { WallpaperView(s.wallpaper) }; content() } } }
     }
 

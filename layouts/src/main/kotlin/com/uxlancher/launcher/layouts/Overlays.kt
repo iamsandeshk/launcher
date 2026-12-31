@@ -120,7 +120,7 @@ fun ItemPopup(m: HomeModel, st: HomeState, act: HomeActions, onPicked: () -> Uni
             }
         }.width(248.dp), 26.dp, ux.glassStrong) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-                Text(m.label(i), Modifier.padding(horizontal = 18.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge, color = ux.inkSoft, maxLines = 1)
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { if (app != null && i.type == ItemType.APP) AppIcon(app, 34.dp); Text(m.label(i), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
                 for (s in shortcuts) key(s.id) { PopupRow(null, (s.shortLabel ?: s.longLabel ?: "").toString(), false, { ShortcutIcon(s, app, act) }, trail = if (locked) null else ({ RoundButton(Glyphs.Plus, "Add to Home", size = 40.dp) { st.drag.dismissMenu(); act.addShortcut(s) } })) { st.drag.dismissMenu(); act.launchShortcut(s, src); onPicked() } }
                 if (shortcuts.isNotEmpty()) Box(Modifier.padding(horizontal = 18.dp, vertical = 5.dp).fillMaxWidth().heightIn(max = 1.dp).background(ux.inkSoft.copy(alpha = 0.25f)).size(1.dp))
                 for (e in entries) PopupRow(e.icon, e.text, e.danger) { st.drag.dismissMenu(); e.run() }

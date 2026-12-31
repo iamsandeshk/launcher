@@ -112,9 +112,12 @@ private fun FocusHub(g: Graph, act: MainActivity) {
 private fun ServiceHint(small: Boolean = false) {
     val resumes = com.uxlancher.launcher.settings.rememberResumes(); val ask = rememberAsk(); val on = remember(resumes) { Flavor.enforcing() }; if (on || !Flavor.FULL) return
     val service = Flavor.access.first { it.id == "service" }
-    if (small) { Row(Modifier.fillMaxWidth().pressable("Turn on ${service.title}") { ask(service) }.clip(RoundedCornerShape(24.dp)).background(Color(0xFFB3261E)).padding(horizontal = 18.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Glyph(Glyphs.Lock, null, size = 18.dp, tint = Color.White); Text("Apps opened from outside stay open. Tap to fix.", color = Color.White, style = MaterialTheme.typography.bodyMedium) }; return }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Color(0xFFB3261E)).padding(16.dp), Arrangement.spacedBy(8.dp)) {
-        Text("Apps can still be opened from outside", color = Color.White, fontWeight = FontWeight.SemiBold); Text("Turn on “${service.title}” so that a focus can also close what is opened from the Play Store, a notification or recent apps.", color = Color.White, style = MaterialTheme.typography.bodyMedium)
+    val dark = LocalUx.current.dark
+    if (small) { Row(Modifier.fillMaxWidth().pressable("Turn on ${service.title}") { ask(service) }.clip(RoundedCornerShape(24.dp)).background(Color(0xFF3A2A08)).padding(horizontal = 18.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Glyph(Glyphs.Lock, null, size = 18.dp, tint = Color(0xFFFFC94D)); Text("Apps opened from outside stay open. Tap to fix.", color = Color(0xFFFFE9B8), style = MaterialTheme.typography.bodyMedium) }; return }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(if (dark) Color(0xFF3A2A08) else Color(0xFFFFEFC7)).padding(16.dp), Arrangement.spacedBy(8.dp)) {
+        val ink = if (dark) Color(0xFFFFE9B8) else Color(0xFF3B2800)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { Glyph(Glyphs.Shield, null, size = 22.dp, tint = if (dark) Color(0xFFFFC94D) else Color(0xFF8A5A00)); Text("Apps can still be opened from outside", color = ink, fontWeight = FontWeight.SemiBold) }
+        Text("Turn on “${service.title}” so that a focus can also close what is opened from the Play Store, a notification or recent apps.", color = ink, style = MaterialTheme.typography.bodyMedium)
         PillButton("Turn on", icon = Glyphs.Lock) { ask(service) }
     }
 }
@@ -276,7 +279,7 @@ private fun Modes(s: FocusState, onPick: (FocusMode) -> Unit, onEdit: (FocusMode
     val ctx = LocalContext.current; val all: List<FocusMode?> = s.modes + null
     all.chunked(3).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         row.forEach { m -> val w = Modifier.weight(1f); if (m == null) GlassTile(Glyphs.Plus, "New", "Focus", false, w, onClick = onAdd) else { val on = s.session?.mode == m.id
-            GlassTile(Glyphs.mode(m.icon), m.name, if (on) s.session?.endsAt?.let { "Until ${DateFormat.getTimeFormat(ctx).format(Date(it))}" } ?: "On" else m.timer?.let { "${it.work} × ${it.rounds}" } ?: if (m.minutes > 0) FocusStats.duration(m.minutes) else if (m.schedule.on) "Scheduled" else if (m.strict) "Set a time" else "No end", on, w, modeColour(m.colour).first, { onEdit(m) }) { onPick(m) } } }
+            GlassTile(Glyphs.mode(m.icon), m.name, if (on) s.session?.endsAt?.let { "Until ${DateFormat.getTimeFormat(ctx).format(Date(it))}" } ?: "On" else m.timer?.let { "${it.work} × ${it.rounds}" } ?: if (m.minutes > 0) FocusStats.duration(m.minutes) else if (m.schedule.on) "Scheduled" else if (m.strict) "Set a time" else "No end", on, w, modeColour(m.colour).first, modeColour(m.colour).first, { onEdit(m) }) { onPick(m) } } }
         repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
     } }
 }

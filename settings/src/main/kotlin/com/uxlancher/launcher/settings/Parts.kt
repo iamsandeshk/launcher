@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,9 +52,9 @@ fun Group(title: String? = null, content: @Composable ColumnScope.() -> Unit) = 
 }
 
 @Composable
-fun NavRow(title: String, text: String? = null, icon: ImageVector? = null, enabled: Boolean = true, trailing: (@Composable () -> Unit)? = null, onClick: () -> Unit) =
+fun NavRow(title: String, text: String? = null, icon: ImageVector? = null, enabled: Boolean = true, trailing: (@Composable () -> Unit)? = null, tile: Color? = null, onClick: () -> Unit) =
     Row(Modifier.fillMaxWidth().clickable(enabled, onClickLabel = title, role = Role.Button, onClick = onClick).graphicsLayer { alpha = if (enabled) 1f else 0.45f }.heightIn(min = 60.dp).padding(horizontal = 18.dp, vertical = 10.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-        if (icon != null) Glyph(icon, null, size = 24.dp); Words(title, text, Modifier.weight(1f)); trailing?.invoke() ?: Glyph(Glyphs.Forward, null, size = 16.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (icon != null) { if (tile == null) Glyph(icon, null, size = 24.dp) else Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(tile), Alignment.Center) { Glyph(icon, null, size = 21.dp, tint = Color.White) } }; Words(title, text, Modifier.weight(1f)); trailing?.invoke() ?: Glyph(Glyphs.Forward, null, size = 16.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
 @Composable

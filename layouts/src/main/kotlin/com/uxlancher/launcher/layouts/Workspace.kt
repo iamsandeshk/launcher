@@ -35,7 +35,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -167,7 +170,7 @@ fun Dock(m: HomeModel, st: HomeState, act: HomeActions, light: Boolean, modifier
             }
         }
         if (button) Box(Modifier.weight(1f).height(76.dp).pressable("Open all apps", onClick = act::openDrawer), Alignment.Center) {
-            Box(Modifier.size(icon).clip(CircleShape).background(LocalUx.current.pill.copy(alpha = if (LocalUx.current.dark) 0.16f else 0.14f)), Alignment.Center) { Glyph(Glyphs.Apps, "All apps", size = icon * 0.46f, tint = Color.White) }
+            Box(Modifier.size(icon).clip(CircleShape).background(LocalUx.current.pill.copy(alpha = if (LocalUx.current.dark) 0.18f else 0.26f)).border(1.dp, Color.White.copy(alpha = if (LocalUx.current.dark) 0.18f else 0.5f), CircleShape), Alignment.Center) { Glyph(Glyphs.Apps, "All apps", size = icon * 0.46f, tint = Color.White) }
         }
     } }
     if (solid != null) Box(modifier.clip(RoundedCornerShape(30.dp)).background(solid)) { body() }
@@ -179,8 +182,14 @@ fun Dock(m: HomeModel, st: HomeState, act: HomeActions, light: Boolean, modifier
 fun PageDots(pager: PagerState, count: Int, light: Boolean, modifier: Modifier = Modifier, lead: Boolean = false) {
     if (count < 2) return
     val c = if (light) Color.White else LocalUx.current.ink
-    Row(modifier.semantics { val b = if (lead) 1 else 0; contentDescription = if (pager.currentPage < b) "Focus page" else "Page ${pager.currentPage + 1 - b} of ${count - b}" }, Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
-        repeat(count) { i -> if (lead && i == 0) Glyph(Glyphs.Focus, null, Modifier.graphicsLayer { alpha = 0.95f - 0.45f * kotlin.math.abs(pager.currentPage + pager.currentPageOffsetFraction).coerceAtMost(1f) }, size = 13.dp, tint = c) else Box(Modifier.size(6.dp).graphicsLayer { val d = kotlin.math.abs(pager.currentPage + pager.currentPageOffsetFraction - i).coerceAtMost(1f); alpha = 0.95f - 0.65f * d; scaleX = 1.25f - 0.25f * d; scaleY = scaleX }.clip(CircleShape).background(c)) }
+    Row(modifier.semantics { val b = if (lead) 1 else 0; contentDescription = if (pager.currentPage < b) "Focus page" else "Page ${pager.currentPage + 1 - b} of ${count - b}" }, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+        val first = if (lead) 1 else 0; fun far(i: Int) = kotlin.math.abs(pager.currentPage + pager.currentPageOffsetFraction - i).coerceAtMost(1f)
+        if (lead) Glyph(Glyphs.Focus, null, Modifier.graphicsLayer { alpha = 0.95f - 0.45f * far(0) }, size = 13.dp, tint = c)
+        // The current dot is a short bar that flows into the next one with the finger.
+        Canvas(Modifier.size(12.dp * (count - first) + 6.dp, 6.dp)) {
+            val h = size.height; var x = 0f
+            for (i in first until count) { val near = 1f - far(i); val w = h * (1f + 2f * near); drawRoundRect(c, Offset(x, 0f), Size(w, h), CornerRadius(h / 2), alpha = 0.35f + 0.6f * near); x += w + h }
+        }
     }
 }
 

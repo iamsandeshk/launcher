@@ -178,9 +178,10 @@ fun LauncherRoot(g: Graph, ui: HomeUi, act: MainActivity) {
     var resumed by remember { mutableStateOf(false) }
     LaunchedEffect(owner) { owner.repeatOnLifecycle(Lifecycle.State.RESUMED) { resumed = true; try { kotlinx.coroutines.awaitCancellation() } finally { resumed = false } } }
     val tilt = rememberTilt(resumed && !covered && s.wallpaperParallax && s.wallpaper != "system" && !LocalReduceMotion.current)
+    val frost = com.uxlancher.launcher.design.rememberFrost(s.wallpaper, version)
     BackHandler { if (st.back()) Unit else if (ui.drawer.targetValue > 0f) ui.closeDrawer() else if (pager.currentPage != HomeUi.HOME) scope.launch { pager.animateScrollToPage(HomeUi.HOME) } }
 
-    CompositionLocalProvider(LocalWidgetHost provides g.widgets, LocalGlass provides GlassConfig(s.glass, s.glassBlur, s.glassRefraction, s.glassMilk), LocalBackdrop provides if (s.wallpaper == "system") null else backdrop) {
+    CompositionLocalProvider(LocalWidgetHost provides g.widgets, LocalGlass provides GlassConfig(s.glass, s.glassBlur, s.glassRefraction, s.glassMilk), LocalBackdrop provides if (s.wallpaper == "system") null else backdrop, com.uxlancher.launcher.design.LocalFrost provides frost) {
         Box(Modifier.fillMaxSize().dragHost(st.drag)) {
             if (s.wallpaper != "system") Box(Modifier.fillMaxSize().backdropSource(backdrop)) {
                 // A focus with its own picture fades in instead of jumping.

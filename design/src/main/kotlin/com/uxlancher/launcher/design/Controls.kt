@@ -65,11 +65,11 @@ fun modeColour(i: Int) = ModeColours[Math.floorMod(i, ModeColours.size)]
 
 /** A square of glass that is on or off. */
 @Composable
-fun GlassTile(icon: ImageVector, text: String, sub: String?, on: Boolean, modifier: Modifier = Modifier, colour: Color = LocalUx.current.accent, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
+fun GlassTile(icon: ImageVector, text: String, sub: String?, on: Boolean, modifier: Modifier = Modifier, colour: Color = LocalUx.current.accent, disc: Color? = null, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
     val ux = LocalUx.current; val shape = RoundedCornerShape(26.dp)
     val back by animateColorAsState(if (on) colour else LocalGlass.current.tint(ux.glassTint), Springs.pick(Springs.settle()), label = "tile"); val fg = if (on) Color.White else ux.ink
     Column(modifier.pressable(role = androidx.compose.ui.semantics.Role.Switch, onClick = onClick, onLongClick = onLong).semantics { stateDescription = if (on) "On" else "Off" }.clip(shape).background(back).border(1.dp, Brush.linearGradient(listOf(ux.glassEdge, ux.glassEdge.copy(alpha = 0.08f), ux.glassEdge.copy(alpha = ux.glassEdge.alpha * 0.4f))), shape).touchGlow().heightIn(min = 88.dp).padding(14.dp), Arrangement.SpaceBetween) {
-        Glyph(icon, null, size = 24.dp, tint = fg)
+        Box(Modifier.size(34.dp).clip(CircleShape).background(if (on) Color.White.copy(alpha = 0.22f) else disc ?: ux.ink.copy(alpha = 0.08f)), Alignment.Center) { Glyph(icon, null, size = 19.dp, tint = if (on || disc != null) Color.White else ux.ink) }
         Column(Modifier.padding(top = 10.dp)) { Text(text, color = fg, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis); if (sub != null) Text(sub, color = if (on) Color.White else ux.inkSoft, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
