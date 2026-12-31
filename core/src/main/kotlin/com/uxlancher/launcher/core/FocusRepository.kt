@@ -56,12 +56,16 @@ class FocusRepository(private val c: Context, private val store: DataStore<Focus
 
     suspend fun start(id: String, minutes: Int? = null, plan: TimerPlan? = null, goal: String = "", task: Long = 0, /** The user has passed the lock of the running focus. */ unlocked: Boolean = false) = change { if (it.guarded && !unlocked) it else FocusEngine.start(it, id, now(), minutes, plan, goal, task) }
     suspend fun stop() = change { FocusEngine.stop(it, now()) }
-    suspend fun startTimer(p: TimerPlan) = change { FocusEngine.startTimer(it, p, now()) }
+    suspend fun startTimer(p: TimerPlan) = change { if (it.guarded && it.timer != null) it else FocusEngine.startTimer(it, p, now()) }
     suspend fun stopTimer() = change { s -> if (s.session?.withTimer == true) s else FocusEngine.stopTimer(s, now()) }
     suspend fun pause(on: Boolean) = change { s -> s.copy(timer = s.timer?.let { if (on) it.pause(now()) else it.resume(now()) }) }
-    suspend fun skip() = change { s -> s.copy(timer = s.timer?.skip(now())) }
+    suspend fun skip() = change { s -> if (FocusEngine.canSkip(s, now())) s.copy(timer = s.timer?.skip(now())) else s }
+    suspend fun useToken() = change { FocusEngine.useToken(it, now()) }
+    suspend fun night(at: Long, text: String) = change { FocusEngine.night(it, at, text) }
     suspend fun allow(pkg: String, minutes: Int) = change { it.copy(passes = it.passes + (pkg to now() + minutes * 60_000L)) }
     suspend fun rule(pkg: String, r: AppRule) = change { it.copy(rules = it.rules + (pkg to r)) }
+    /** A schedule that is being set starts with its next window, or a strict focus would begin while its days are still being chosen. */
+    suspend fun plan(id: String, x: FocusSchedule) = change { s -> val t = s.copy(modes = s.modes.map { if (it.id == id) it.copy(schedule = x).sanitized() else it }); val w = t.modes.firstOrNull { it.id == id }?.schedule?.current(now(), java.time.ZoneId.systemDefault()); t.copy(skipUntil = if (w != null) t.skipUntil + (id to w.last) else t.skipUntil - id) }
     suspend fun mode(id: String, f: (FocusMode) -> FocusMode) = change { s -> s.copy(modes = s.modes.map { if (it.id == id) f(it).copy(id = id) else it }) }
 
     // ---- Android

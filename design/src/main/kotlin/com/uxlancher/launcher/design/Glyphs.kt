@@ -56,6 +56,9 @@ object Glyphs {
     val Exchange by lazy { v("exchange", line = "M4,8.500H19L15,4.500M20,15.500H5L9,19.500") }
     val Globe by lazy { v("globe", line = "M12,3.500a8.500,8.500 0 1,0 0.010,0zM3.500,12H20.500M12,3.500c3,2.500 3.500,5.500 3.500,8.500s-0.500,6 -3.500,8.500c-3,-2.500 -3.500,-5.500 -3.500,-8.500s0.500,-6 3.500,-8.500") }
     val Spark by lazy { v("spark", fill = "M12,2.500c0.900,5.600 3.900,8.600 9.500,9.500c-5.600,0.900 -8.600,3.900 -9.500,9.500c-0.900,-5.600 -3.900,-8.600 -9.500,-9.500c5.600,-0.900 8.600,-3.900 9.500,-9.500z") }
+    val Cloud by lazy { v("cloud", line = "M7.500,18.500a4,4 0 0,1 -0.300,-8a5.200,5.200 0 0,1 10,1.200a3.500,3.500 0 0,1 -0.700,6.800z") }
+    val Shield by lazy { v("shield", line = "M12,3L19.500,5.800V11.500c0,4.600 -3,7.900 -7.500,9.500c-4.500,-1.600 -7.500,-4.900 -7.500,-9.500V5.800zM12,8.500V15.500M8.500,12H15.500") }
+    val Ticket by lazy { v("ticket", line = "M4,6H20V10a2,2 0 0,0 0,4V18H4V14a2,2 0 0,0 0,-4zM14,6V8.500M14,10.800V13.200M14,15.500V18") }
     val Bolt by lazy { v("bolt", fill = "M13.500,2.500L5,13.500H11L10,21.500L19,10H12.800z") }
     val Headphones by lazy { v("headphones", line = "M4.500,15V12a7.500,7.500 0 0,1 15,0V15M4.500,14.500H7.500V19.500H6a1.500,1.500 0 0,1 -1.500,-1.500zM19.500,14.500H16.500V19.500H18a1.500,1.500 0 0,0 1.500,-1.500z") }
     val Sun by lazy { v("sun", line = "M12,8a4,4 0 1,0 0.010,0zM12,2.500V4.500M12,19.500V21.500M2.500,12H4.500M19.500,12H21.500M5.300,5.300L6.700,6.700M17.300,17.300L18.700,18.700M18.700,5.300L17.300,6.700M6.700,17.300L5.300,18.700") }
@@ -86,7 +89,7 @@ object Glyphs {
     val forModes by lazy { listOf(Work, Edit, Contact, File, Moon, Spark, Focus, Heart, Bolt, Headphones, Sun, Plane, Image, Calculator) }
     fun mode(name: String) = forModes.firstOrNull { it.name == name } ?: Spark
 
-    val all by lazy { listOf(Pause, Play, Skip, Stop, Torch, Volume, Focus, Hourglass, Heart, Search, Mic, Send, Close, Back, Forward, Check, Plus, Settings, Image, Widgets, Pages, Info, Trash, Edit, Select, Remove, Lock, Phone, Mail, Link, Pin, Calendar, Clock, Alarm, Timer, Bell,
+    val all by lazy { listOf(Cloud, Shield, Ticket, Pause, Play, Skip, Stop, Torch, Volume, Focus, Hourglass, Heart, Search, Mic, Send, Close, Back, Forward, Check, Plus, Settings, Image, Widgets, Pages, Info, Trash, Edit, Select, Remove, Lock, Phone, Mail, Link, Pin, Calendar, Clock, Alarm, Timer, Bell,
         Contact, File, Message, Calculator, Exchange, Globe, Spark, Bolt, Headphones, Sun, Moon, Work, Eye, Folder, Apps, Download, Shortcut, Copy, Hand, More, Plane) }
 }
 

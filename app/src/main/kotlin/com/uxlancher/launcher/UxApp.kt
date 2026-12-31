@@ -67,6 +67,9 @@ class Graph(private val app: Application) {
     /** Changes when a new photo was imported under the same name. */
     val wallpaperVersion = MutableStateFlow(0)
 
+    /** A focus, and its minutes if they were asked for, that waits to be confirmed on the Focus page. */
+    val toStart = MutableStateFlow<Pair<String, Int?>?>(null)
+
     private val flowPrefs = app.getSharedPreferences("flow", Context.MODE_PRIVATE)
     private val _flow = MutableStateFlow(runCatching { LauncherJson.decodeFromString(FlowProgress.serializer(), flowPrefs.getString("p", null)!!) }.getOrDefault(FlowProgress()))
     val flow = _flow.asStateFlow()

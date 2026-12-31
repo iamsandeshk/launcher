@@ -43,7 +43,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Applies focus filters, daily limits and app locks. Opening from Home always passes [check]. What is opened elsewhere is only
@@ -68,13 +70,15 @@ class Enforcer(private val app: Application, private val g: Graph) {
     fun info(key: String) = g.home.value?.apps?.get(key)
     suspend fun gate(a: AppInfo, fromFront: Boolean = false): Gate? {
         val s = g.focus.state.value ?: return null; val pkg = a.key.pkg; if (pkg in never) return null
+        // Known without asking for the screen time, so a strict focus closes an app at once.
+        FocusEngine.gate(s, a.key.toString(), a.category, System.currentTimeMillis(), null, true)?.let { if (it is Gate.Focus) return it }
         val used = if ((s.rules[pkg]?.minutes ?: 0) > 0) g.screenTime.today()?.byApp?.get(pkg) ?: if (g.screenTime.allowed()) 0L else null else null
         return FocusEngine.gate(s, a.key.toString(), a.category, System.currentTimeMillis(), used, fromFront && pkg in unlocked)
     }
     /** Opens at once where no rule can apply, so that the animation starts without a delay. */
     fun check(a: AppInfo, open: () -> Unit, block: () -> Unit) {
         val s = g.focus.state.value; if (s == null || s.rules[a.key.pkg] == null && s.limiting?.filter.let { it == null || it == AppFilter.ALL }) { open(); return }
-        g.scope.launch { if (gate(a) == null) open() else block() }
+        g.scope.launch { val x = gate(a); if (x == null) open() else if (x is Gate.Focus && x.mode.strict) tell(a) else block() }
     }
     fun unlock(pkg: String) { unlocked += pkg }
 
@@ -88,8 +92,8 @@ class Enforcer(private val app: Application, private val g: Graph) {
                 val until = (x.passes[pkg] ?: 0) - now; val used = g.screenTime.today(0)?.byApp?.get(pkg) ?: 0
                 val left = if (until > 0) until else (x.rules[pkg]?.minutes ?: 0).takeIf { it > 0 && g.screenTime.allowed() }?.let { it * 60_000L - used } ?: 0
                 if (left > 0) { delay(left + 500); continue }
-                if (gate(a, true) == null) return@launch
-                if (Flavor.enforcing()) { if (last == pkg) show(a) } else if (g.screenTime.today(0)?.front == pkg) g.focus.tellTimeIsUp(a.label)
+                val why = gate(a, true) ?: return@launch
+                if (Flavor.enforcing()) { if (last == pkg) stop(a, why) } else if (g.screenTime.today(0)?.front == pkg) g.focus.tellTimeIsUp(a.label)
                 return@launch
             }
         }
@@ -105,9 +109,36 @@ class Enforcer(private val app: Application, private val g: Graph) {
         if (pkg != last) { unlocked.removeAll { it != pkg }; watch?.cancel(); last = pkg }
         g.scope.launch {
             // Right after a start, the list of apps may still be loading.
-            val a = g.home.filterNotNull().first().apps.values.firstOrNull { it.key.pkg == pkg && !it.isWork } ?: return@launch
-            if (gate(a, true) != null) { if (last == pkg) show(a) } else if (last == pkg) opened(a)
+            // An app which was installed a moment ago takes a little longer to appear there.
+            val a = withTimeoutOrNull(4000) { g.home.mapNotNull { m -> m?.apps?.values?.filter { it.key.pkg == pkg }?.minByOrNull { it.isWork } }.first() } ?: return@launch
+            val why = gate(a, true)
+            if (why != null) { if (last == pkg) stop(a, why) } else if (last == pkg) opened(a)
         }
+    }
+    private fun stop(a: AppInfo, why: Gate) { if (why is Gate.Focus && why.mode.strict) close(a) else show(a) }
+
+    /**
+     * The closest thing to "force stop" that Android allows an app: Home comes to the front at once, and what the other app
+     * left running is ended where the system still permits it (up to Android 13).
+     */
+    private fun close(a: AppInfo) {
+        val pkg = a.key.pkg; tell(a)
+        g.scope.launch {
+            // Some apps open a second screen of their own while they start, so look again.
+            repeat(6) { n ->
+                if (last != pkg) return@repeat
+                // Without the hint that the user is leaving, a video does not shrink into a floating window.
+                if (n % 2 == 0) runCatching { (Flavor.context() ?: app).startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)) } else Flavor.goHome()
+                delay(500)
+            }
+            Flavor.endInBackground(app, pkg)
+        }
+    }
+    private var told = 0L
+    private fun tell(a: AppInfo) {
+        val s = g.focus.state.value ?: return; val now = System.currentTimeMillis(); if (now - told < 2500) return; told = now
+        val end = FocusEngine.endsAt(s, now)?.let { " until ${android.text.format.DateFormat.getTimeFormat(app).format(java.util.Date(it))}" }.orEmpty()
+        app.toast("${g.home.value?.label(a) ?: a.label} is closed$end. ${s.mode?.name ?: "Focus"} is on.")
     }
     private fun show(a: AppInfo) { val i = BlockActivity.intent(app, a.key.toString(), null); (Flavor.context() ?: app).startActivity(i) }
 }
@@ -148,7 +179,7 @@ class BlockActivity : ComponentActivity() {
         LaunchedEffect(key, a != null) { if (a != null) { val x = g.enforcer.gate(a); gate = Result.success(x); if (x == null) open(a) } else if (m != null) finish() }
         CompositionLocalProvider(LocalBackdrop provides if (s.wallpaper == "system") null else b, LocalGlass provides GlassConfig(s.glass, s.glassBlur, s.glassRefraction, s.glassMilk)) {
             Box(Modifier.fillMaxSize(), Alignment.Center) {
-                Box(Modifier.fillMaxSize().backdropSource(b)) { WallpaperView(if (s.wallpaper == "system") "preset:frost" else s.wallpaper) }
+                Box(Modifier.fillMaxSize().backdropSource(b)) { WallpaperView(if (s.wallpaper == "system") "preset:silk" else s.wallpaper) }
                 val x = gate?.getOrNull(); if (a == null || x == null) return@Box
                 BlockCard(x, m!!.label(a), { AppIcon(a, 72.dp) }, ::home, if (x is Gate.Focus) ({ openFocus(); finish() }) else null) { minutes ->
                     if (x == Gate.Lock) confirmScreenLock(this@BlockActivity, "Open ${m!!.label(a)}") { g.enforcer.unlock(a.key.pkg); open(a) }

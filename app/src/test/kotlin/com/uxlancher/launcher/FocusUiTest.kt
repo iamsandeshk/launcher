@@ -3,6 +3,7 @@ package com.uxlancher.launcher
 import android.content.Intent
 import android.os.Looper
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -43,35 +44,52 @@ class FocusUiTest {
     @Test fun cardOnTheSmartPage() {
         val a = FakeSmart(); val s = running("study").let { it.copy(session = it.session!!.copy(goal = "Chapter four")) }
         rule.setContent { Frame(LauncherSettings(wallpaper = "preset:lagoon")) { SmartHome(Sample.smart().copy(focus = s), a, false, Modifier.padding(vertical = 28.dp)) } }; rule.waitForIdle(); shot("focus-home")
-        rule.onNodeWithText("In focus").assertExists(); rule.onNodeWithText("Round 1 of 4 · Chapter four").assertExists(); rule.onNodeWithText("Pause").performClick(); rule.onNodeWithContentDescription("Focus and controls").performClick(); assertEquals(listOf("pause true", "focus"), a.log)
+        rule.onNodeWithText("In focus").assertExists(); rule.onNodeWithText("Round 1 of 4 · Chapter four").assertExists(); rule.onNodeWithText("Pause").performClick(); assertEquals(listOf("pause true"), a.log)
     }
     @Test fun pillSaysEverything() { rule.setContent { Frame(LauncherSettings(wallpaper = "preset:midnight", theme = ThemeMode.DARK)) { FocusPill(running("work").copy(timer = TimerRun(TimerPlan(), now, now)), Modifier.align(Alignment.Center)) {} } }; shot("focus-pill"); rule.onNodeWithContentDescription("Work, Round 1 of 4, paused, 25:00").assertHasClickAction() }
 
-    private fun hub(): HomeActivity { val c = Robolectric.buildActivity(MainActivity::class.java, Intent(Intent.ACTION_MAIN)); return HomeActivity(c.get()) }
-    private class HomeActivity(val a: MainActivity)
-    private fun showHub() { val a = hub().a; rule.setContent { Frame { FocusHub(g, a) {} } }; rule.waitForIdle() }
+    private val act by lazy { Robolectric.buildActivity(MainActivity::class.java, Intent(Intent.ACTION_MAIN)).get() }
+    private fun showPage(wallpaper: String = "preset:silk") { rule.setContent { Frame(LauncherSettings(wallpaper = wallpaper)) { Box(Modifier.fillMaxSize().then(if (g.focus.state.collectAsState().value!!.session != null) Modifier.background(androidx.compose.ui.graphics.Color.Black) else Modifier)) { FocusPage(g, act, false) } } }; rule.waitForIdle() }
+    private val st get() = g.focus.state.value!!
 
-    @Test fun startingPausingAndEndingFromThePanel() {
-        runBlocking { g.tasks.add("Write report", null, false) }; showHub(); shot("focus-hub")
-        rule.onNodeWithText("Start timer").performClick(); until("timer") { g.focus.state.value!!.timer != null }; rule.waitForIdle(); rule.onNodeWithText("Pause").performClick(); until("paused") { g.focus.state.value!!.timer!!.pausedAt != null }
-        rule.waitForIdle(); rule.onNodeWithContentDescription("Stop timer").performClick(); until("stopped") { g.focus.state.value!!.timer == null }
-        rule.waitForIdle(); rule.onNodeWithText("Work").performScrollTo().performClick(); until("work") { g.focus.state.value!!.session?.mode == "work" }; rule.waitForIdle()
-        rule.onNodeWithText("Write report").performScrollTo().performClick(); until("goal") { g.focus.state.value!!.session?.goal == "Write report" }; rule.waitForIdle(); shot("focus-hub-on")
-        rule.onNodeWithContentDescription("Mark Write report as done").performClick(); until("task done") { runBlocking { g.tasks.allNow() }.single().state == TaskState.DONE }
-        rule.waitForIdle(); rule.onNodeWithContentDescription("End Work").performScrollTo().performClick(); until("ended") { g.focus.state.value!!.session == null }
+    @Test fun aStrictFocusIsConfirmedAndEndsWithATokenOnly() {
+        runBlocking { g.tasks.add("Write report", null, false) }; showPage(); shot("focus-page")
+        rule.onNodeWithText("Work").performScrollTo().performClick(); rule.waitForIdle(); assertNull("only asked so far", st.session); shot("focus-start")
+        rule.onNodeWithText("No end").assertDoesNotExist(); rule.onNodeWithText("8 h").performScrollTo().performClick(); rule.waitForIdle(); rule.onNodeWithText("+ 5").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Start Work").performScrollTo().performClick(); until("work") { st.session != null }; assertEquals("work", st.session!!.mode); assertEquals(480 * 60_000L, st.session!!.endsAt!! - st.session!!.startedAt)
+        rule.waitForIdle(); rule.onNodeWithText("Work session").assertExists(); shot("session-ring")
+        for (n in TimerFace.entries.drop(1)) { rule.runOnIdle { runBlocking { g.focus.change { it.copy(face = n) } } }; until("face") { st.face == n }; rule.waitForIdle(); shot("session-" + n.name.lowercase()) }
+        rule.onNodeWithText("Tasks").performScrollTo().performClick(); rule.waitForIdle(); rule.onNodeWithText("Write report").performScrollTo().performClick(); until("goal") { st.session?.goal == "Write report" }; rule.waitForIdle()
+        rule.onNodeWithContentDescription("Mark Write report as done").performScrollTo().performClick(); until("task done") { runBlocking { g.tasks.allNow() }.single().state == TaskState.DONE }; rule.waitForIdle()
+        rule.onNodeWithText("Exit token (3)").performClick(); rule.waitForIdle(); shot("session-token"); rule.onNodeWithText("Stay focused").performScrollTo().performClick(); rule.waitForIdle(); assertNotNull(st.session)
+        rule.onNodeWithText("Exit token (3)").performClick(); rule.waitForIdle(); rule.onNodeWithText("Use token and end").performScrollTo().performClick(); until("ended") { st.session == null }; assertEquals(2, FocusEngine.tokensLeft(st, now))
+        // With all of them used there is no way to end it.
+        runBlocking { g.focus.change { it.copy(tokensUsed = List(3) { now }) }; g.focus.start("work", 60) }; until("again") { st.session != null }; rule.waitForIdle(); rule.onNodeWithText("Exit token (0)").performClick(); rule.waitForIdle(); rule.onNodeWithText("No exit tokens left").assertExists(); rule.onNodeWithText("Use token and end").assertDoesNotExist()
     }
-    @Test fun aLockedFocusAsksFirst() {
-        runBlocking { g.focus.mode("work") { it.copy(exit = ExitLock.PHRASE) }; g.focus.start("work") }; until("on") { g.focus.state.value!!.guarded }; showHub()
-        // Neither ending it nor switching to another one gets around the lock.
-        rule.onNodeWithText("Reading").performScrollTo().performClick(); rule.waitForIdle(); shot("focus-exit"); rule.onNodeWithText("End focus").assertIsNotEnabled(); assertEquals("work", g.focus.state.value!!.session?.mode)
-        rule.onNodeWithContentDescription("Sentence").performTextInput(EXIT_PHRASE); rule.waitForIdle(); rule.onNodeWithText("End focus").performClick(); until("reading") { g.focus.state.value!!.session?.mode == "reading" }
-        val r = ActionRunner(rule.activity, g, {}, {}); runBlocking { g.focus.mode("reading") { it.copy(exit = ExitLock.WAIT) } }; until("locked") { g.focus.state.value!!.guarded }
-        assertTrue(r.run(com.uxlancher.launcher.ai.AssistantAction.Focus("sleep")).contains("locked")); assertEquals("reading", g.focus.state.value!!.session?.mode)
+    @Test fun sleepHasATimeANoteAndThePhoneOnly() {
+        showPage(); rule.onNodeWithText("Sleep").performScrollTo().performClick(); rule.waitForIdle(); rule.onNodeWithText("1 h").performScrollTo().performClick(); rule.waitForIdle(); shot("sleep-start"); rule.onNodeWithText("− 30").assertIsNotEnabled()
+        rule.onNodeWithText("Start Sleep").performScrollTo().performClick(); until("sleep") { st.sleeping }; assertEquals(60 * 60_000L, st.session!!.endsAt!! - st.session!!.startedAt); rule.waitForIdle()
+        rule.onNodeWithText("Phone").assertHasClickAction(); rule.onNodeWithText("Tasks").assertDoesNotExist(); rule.onNodeWithText("Focus apps").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Night note").performScrollTo().performTextInput("Water the plants"); until("note") { rule.mainClock.advanceTimeBy(700); st.nights.singleOrNull()?.text == "Water the plants" }; rule.waitForIdle(); shot("sleep")
+        runBlocking { g.focus.useToken() }; until("awake") { st.session == null }; rule.waitForIdle(); rule.onNodeWithText("Water the plants").performScrollTo().assertIsDisplayed(); shot("night-notes")
+        rule.onNodeWithContentDescription("Delete this note").performScrollTo().performClick(); rule.waitForIdle(); assertEquals(1, st.nights.size); rule.onNodeWithText("Delete").performClick(); until("deleted") { st.nights.isEmpty() }
     }
-    @Test fun theNoteIsSaved() { showHub(); rule.onNodeWithContentDescription("Quick note").performScrollTo().performTextInput("Call the bank"); until("note") { rule.mainClock.advanceTimeBy(700); g.focus.state.value!!.note == "Call the bank" } }
+    @Test fun aLooseFocusStillAsksFirst() {
+        runBlocking { g.focus.mode("work") { it.copy(strict = false, exit = ExitLock.PHRASE) }; g.focus.start("work") }; until("on") { st.guarded }; showPage()
+        rule.onNodeWithText("End Work").performClick(); rule.waitForIdle(); shot("focus-exit"); rule.onNodeWithText("End focus").assertIsNotEnabled()
+        val r = ActionRunner(rule.activity, g, {}, {}); assertTrue(r.run(com.uxlancher.launcher.ai.AssistantAction.Focus("sleep")).contains("locked")); assertEquals("work", st.session?.mode)
+        rule.onNodeWithContentDescription("Sentence").performScrollTo().performTextInput(EXIT_PHRASE); rule.waitForIdle(); rule.onNodeWithText("End focus").performScrollTo().performClick(); until("ended") { st.session == null }
+        // The assistant never starts a strict focus without a tap on the page.
+        r.run(com.uxlancher.launcher.ai.AssistantAction.Focus("reading", 45)); assertNull(st.session); assertEquals("reading" to 45, g.toStart.value); g.toStart.value = null
+    }
+    @Test fun aTimerAloneRunsAndStops() {
+        showPage(); rule.onNodeWithText("Start timer").performScrollTo().performClick(); until("timer") { st.timer != null }; rule.waitForIdle(); rule.onNodeWithText("Pause").performScrollTo().performClick(); until("paused") { st.timer!!.pausedAt != null }
+        rule.waitForIdle(); rule.onNodeWithText("Stop timer").performClick(); until("stopped") { st.timer == null }
+    }
+    @Test fun theNoteIsSaved() { showPage(); rule.onNodeWithContentDescription("Quick note").performScrollTo().performTextInput("Call the bank"); until("note") { rule.mainClock.advanceTimeBy(700); st.note == "Call the bank" } }
 
     @Test fun blockScreens() {
-        var gate by mutableStateOf<Gate>(Gate.Focus(FocusMode.presets[0])); val opened = ArrayList<Int>(); var home = 0; rule.mainClock.autoAdvance = false
+        var gate by mutableStateOf<Gate>(Gate.Focus(FocusMode.presets[0].copy(strict = false))); val opened = ArrayList<Int>(); var home = 0; rule.mainClock.autoAdvance = false
         rule.setContent { Frame(LauncherSettings(wallpaper = "preset:aurora")) { BlockCard(gate, "Chess", {}, { home++ }, {}, { opened += it }) } }; rule.mainClock.advanceTimeBy(500); shot("block-focus")
         rule.onNodeWithText("5 more min").assertIsNotEnabled(); repeat(11) { rule.mainClock.advanceTimeBy(1000) }; rule.onNodeWithText("5 more min").assertIsEnabled().performClick(); assertEquals(listOf(5), opened)
         gate = Gate.Limit(AppRule(30, strict = true), 42); rule.mainClock.advanceTimeBy(1000); rule.onNodeWithText("You used it for 42 min. Your limit is 30 min a day.").assertExists(); rule.onNodeWithText("5 more min").assertDoesNotExist(); shot("block-limit")
@@ -85,12 +103,15 @@ class FocusUiTest {
         val social = g.home.value!!.apps.keys.first { "social" in it }; val doc = g.home.value!!.apps.keys.first { "doc" in it }
         runBlocking { g.base.add(ItemEntity(type = ItemType.APP, container = Container.DESKTOP, app = social), 4, 6); g.base.add(ItemEntity(type = ItemType.APP, container = Container.DESKTOP, app = doc), 4, 6) }
         until("items") { g.home.value!!.layout.items.size >= 2 }; val usual = g.home.value!!
-        runBlocking { g.focus.change { s -> s.copy(modes = listOf(FocusMode("a", "Aim", wallpaper = "preset:midnight", filter = AppFilter.EXCEPT, apps = setOf(social)), FocusMode("b", "Own", filter = AppFilter.ONLY, apps = setOf(doc), ownHome = true))) }; g.focus.start("a") }
+        runBlocking { g.focus.change { s -> s.copy(modes = listOf(FocusMode("a", "Aim", wallpaper = "preset:midnight", filter = AppFilter.ONLY, apps = setOf(doc), strict = false), FocusMode("b", "Own", filter = AppFilter.ONLY, apps = setOf(doc), ownHome = true), FocusMode("c", "Hard", filter = AppFilter.ONLY, apps = setOf(doc)))) }; g.focus.start("a") }
         until("focus") { g.home.value!!.lockedBy == "Aim" }; g.home.value!!.let { m -> assertEquals(setOf(social), m.hidden); assertEquals(listOf(doc), m.layout.items.mapNotNull { it.app }); assertEquals("preset:midnight", m.settings.wallpaper); assertEquals(ThemeMode.DARK, m.settings.theme); assertTrue(m.settings.layoutLocked); assertEquals("", m.space) }
         // Opening from Home: the hidden app is held back, the other one opens.
         val held = ArrayList<String>()
         fun check(k: String) { g.enforcer.check(g.home.value!!.apps.getValue(k), { held.add("open") }) { held.add("block") } }
         check(social); until("gate") { held.size == 1 }; check(doc); until("gate 2") { held.size == 2 }; assertEquals(listOf("block", "open"), held)
+        // A strict one opens nothing and offers nothing, not even with extra minutes left over.
+        runBlocking { g.focus.stop(); g.focus.start("c", 60); g.focus.allow("p.social", 15) }; until("strict") { g.home.value!!.lockedBy == "Hard" }; held.clear(); check(social); check(doc); until("doc") { held.isNotEmpty() }; repeat(5) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100)) }; assertEquals(listOf("open"), held)
+        assertTrue(runBlocking { g.enforcer.gate(g.home.value!!.apps.getValue(social)) } is Gate.Focus); runBlocking { g.focus.stop() }
         runBlocking { g.focus.start("b") }; until("own pages") { g.home.value!!.space == "b" }; assertNotSame(g.base, g.layout)
         g.home.value!!.let { m -> assertNull(m.lockedBy); assertEquals(setOf(social), m.hidden); assertEquals(listOf(doc), m.layout.items.mapNotNull { it.app }) }
         runBlocking { g.layout.remove(g.layout.items().map { it.id }); g.focus.stop() }; until("usual") { g.home.value!!.space == "" && g.home.value!!.hidden.isEmpty() }

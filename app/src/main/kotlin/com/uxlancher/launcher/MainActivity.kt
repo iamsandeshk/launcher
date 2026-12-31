@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity(), HomeActions {
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); handle(intent, first = false) }
 
     private fun handle(i: Intent, first: Boolean) {
-        if (i.action == FocusRepository.ACTION_OPEN) { ui.home(false); ui.layer = Layer.FOCUS; return }
+        if (i.action == FocusRepository.ACTION_OPEN) { ui.home(false); ui.toFocus = true; return }
         if (i.action == SEARCH) { ui.openSearch(i.getStringExtra("q").orEmpty()); return }
         val contract = ReturnContract.from(i)
         if (first) { contract?.answer(null) { }; return }

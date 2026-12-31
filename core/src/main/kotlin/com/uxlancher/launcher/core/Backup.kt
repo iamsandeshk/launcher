@@ -17,7 +17,7 @@ class BackupManager(private val settings: SettingsStore, private val layout: Lay
         BackupFile(createdAt = now(), settings = settings.current(), layout = layout.snapshot(), apps = db.apps().prefsNow(), tasks = tasks.allNow(),
             focus = f?.idle(), focusLayouts = f?.let { s -> spaces?.all(s.modes.map { it.id })?.mapValues { it.value.snapshot() } }.orEmpty())) }
 
-    private fun FocusState.idle() = copy(session = null, timer = null, passes = emptyMap(), skipUntil = emptyMap(), silenced = 0, silencedBefore = 0, modes = modes.map { if (it.wallpaper == it.photo) it.copy(wallpaper = null) else it })
+    private fun FocusState.idle() = copy(nights = emptyList(), tokensUsed = emptyList(), session = null, timer = null, passes = emptyMap(), skipUntil = emptyMap(), silenced = 0, silencedBefore = 0, modes = modes.map { if (it.wallpaper == it.photo) it.copy(wallpaper = null) else it })
 
     /** Parses and validates everything before changing anything. Widget ids belong to one device, so slots are re-bound. */
     suspend fun restore(json: String) {
@@ -29,10 +29,11 @@ class BackupManager(private val settings: SettingsStore, private val layout: Lay
         db.apps().clearPrefs(); db.apps().upsertAll(b.apps)
         tasks.replaceAll(b.tasks.distinctBy { it.id })
         settings.update { s.copy(wallpaper = w) }
-        if (focus != null && b.focus != null) {
+        // A backup must not be a way out of a locked focus.
+        if (focus != null && b.focus != null && !focus.current().guarded) {
             val f = b.focus.sanitized().idle(); val ids = f.modes.map { it.id }
             // The level that a running focus has set stays known, so that it is put back now.
-            val before = focus.current().modes.map { it.id }; focus.change { old -> f.copy(silenced = old.silenced, silencedBefore = old.silencedBefore) }
+            val before = focus.current().modes.map { it.id }; focus.change { old -> f.copy(silenced = old.silenced, silencedBefore = old.silencedBefore, nights = old.nights, tokensUsed = old.tokensUsed) }
             (before - ids.toSet()).forEach { spaces?.delete(it) }
             if (spaces != null) for (id in ids) b.focusLayouts[id]?.takeIf { it.pages.isNotEmpty() }?.let { l -> spaces.of(id).replaceAll(l.copy(items = l.items.map { it.copy(widgetId = 0) }), s.columns, s.rows) }
         }

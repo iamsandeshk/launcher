@@ -66,7 +66,7 @@ import kotlin.math.sin
 
 data class SmartModel(
     val now: LocalDateTime, val use24h: Boolean, val weather: Weather?, val events: List<Event>, val calendarAllowed: Boolean, val flow: FlowCard?,
-    val device: DeviceContext, val openTasks: Int, val settings: LauncherSettings, val hasLocation: Boolean, val listening: Boolean = false, val focus: FocusState? = null,
+    val device: DeviceContext, val openTasks: Int, val settings: LauncherSettings, val hasLocation: Boolean, val listening: Boolean = false, val focus: FocusState? = null, val nextAlarm: Long? = null,
 )
 
 interface SmartActions {
@@ -123,11 +123,8 @@ fun SmartHome(m: SmartModel, a: SmartActions, light: Boolean, modifier: Modifier
     val full = maxHeight
     Column(Modifier.fillMaxSize().then(if (scroll.maxValue > 0) Modifier.verticalScroll(scroll) else Modifier.verticalScroll(scroll, enabled = false)).heightIn(min = full).padding(horizontal = 24.dp), Arrangement.SpaceBetween) {
         Column {
-            Spacer(Modifier.height(if (tight) 8.dp else 28.dp))
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                RingClock(m.now, m.use24h, ink, soft, if (tight) 104.dp else 128.dp, a::clock)
-                WeatherChip(m.weather, m.settings.fahrenheit, m.hasLocation, a::weather)
-            }
+            Spacer(Modifier.height(if (tight) 6.dp else 16.dp))
+            HeroCard(m, tight, a::clock, a::weather)
             if (m.settings.isQuiet(m.now.hour)) Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Glyph(Glyphs.Moon, null, size = 15.dp, tint = soft); Text("Quiet hours until ${formatTime(LocalTime.of(m.settings.quietEnd, 0), m.use24h)}", color = soft, style = MaterialTheme.typography.labelLarge) }
         }
         Column(Modifier.padding(vertical = 14.dp), Arrangement.spacedBy(12.dp)) {
@@ -143,7 +140,6 @@ fun SmartHome(m: SmartModel, a: SmartActions, light: Boolean, modifier: Modifier
             Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 RingChip(if (m.openTasks > 0) "Tasks  ${m.openTasks}" else "Tasks", ux.tagPurple, ink, a::openTasks); RingChip("Calendar", ux.tagBlue, ink, a::openCalendar)
                 Spacer(Modifier.weight(1f))
-                Box(Modifier.size(40.dp, 48.dp).pressable("Focus and controls", onClick = a::focus), Alignment.Center) { Box(Modifier.size(38.dp).border(1.5.dp, ink.copy(alpha = 0.5f), CircleShape), Alignment.Center) { Glyph(Glyphs.Focus, "Focus and controls", size = 19.dp, tint = ink) } }
                 Box(Modifier.heightIn(min = 48.dp).pressable("Add task", onClick = a::addNew), Alignment.Center) { Box(Modifier.width(50.dp).height(38.dp).border(1.5.dp, ink.copy(alpha = 0.5f), CircleShape), Alignment.Center) { Glyph(Glyphs.Plus, "Add task", size = 18.dp, tint = ink) } }
             }
             AssistantPill(m.listening, a, Modifier.align(Alignment.CenterHorizontally))
@@ -151,38 +147,51 @@ fun SmartHome(m: SmartModel, a: SmartActions, light: Boolean, modifier: Modifier
     }
 }
 
-/** A thin ring. The two hands are short strokes which sit on the ring itself, and the time is written inside. */
+/** Time, date and weather on one piece of glass, with the way of the sun through the day and what is worth knowing next. */
 @Composable
-fun RingClock(now: LocalDateTime, h24: Boolean, ink: Color, soft: Color, size: Dp, onClick: () -> Unit) {
-    val h = if (h24) "%02d".format(now.hour) else ((now.hour + 11) % 12 + 1).toString(); val min = "%02d".format(now.minute)
-    val date = now.format(DateTimeFormatter.ofPattern("EEE, d MMM"))
-    Column(Modifier.pressable("Open clock", onClick = onClick).clearAndSetSemantics { contentDescription = "${formatTime(now.toLocalTime(), h24)}, ${now.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL))}"; role = androidx.compose.ui.semantics.Role.Button; onClick("Open clock") { onClick(); true } }, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(size), Alignment.Center) {
-            val minute by animateFloatAsState(now.minute.toFloat(), Springs.pick(Springs.gentle()), label = "minute")
-            Canvas(Modifier.fillMaxSize()) {
-                val r = this.size.minDimension / 2 - 7.dp.toPx(); val c = center
-                drawCircle(ink.copy(alpha = 0.55f), r, style = Stroke(1.4.dp.toPx()))
-                fun mark(deg: Float, len: Float, w: Float, col: Color) { val a = Math.toRadians(deg - 90.0); val d = Offset(cos(a).toFloat(), sin(a).toFloat()); drawLine(col, c + d * (r - len), c + d * (r + 5.dp.toPx()), w, StrokeCap.Round) }
-                mark((now.hour % 12 + now.minute / 60f) * 30, 11.dp.toPx(), 4.dp.toPx(), ink); mark(minute * 6, 18.dp.toPx(), 2.dp.toPx(), ink)
+fun HeroCard(m: SmartModel, small: Boolean, onClock: () -> Unit, onWeather: () -> Unit) = GlassCard(Modifier.fillMaxWidth(), 36.dp) {
+    val ux = LocalUx.current; val now = m.now; val w = m.weather; val f = m.settings.fahrenheit
+    val h = if (m.use24h) "%02d".format(now.hour) else ((now.hour + 11) % 12 + 1).toString(); val min = "%02d".format(now.minute)
+    Column(Modifier.touchGlow().padding(horizontal = 20.dp, vertical = if (small) 12.dp else 18.dp), Arrangement.spacedBy(if (small) 8.dp else 14.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).pressable("Open clock", onClick = onClock).clearAndSetSemantics { contentDescription = "${formatTime(now.toLocalTime(), m.use24h)}, ${now.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL))}"; role = androidx.compose.ui.semantics.Role.Button; onClick("Open clock") { onClock(); true } }) {
+                val size = if (small) 48.sp else 64.sp
+                Text(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(h) }; withStyle(SpanStyle(fontWeight = FontWeight.Light, color = ux.accent)) { append(":") }; withStyle(SpanStyle(fontWeight = FontWeight.Light)) { append(min) } }, fontSize = size, lineHeight = size, letterSpacing = (-2).sp, maxLines = 1, softWrap = false)
+                Text(now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")), color = ux.inkSoft, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Text(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(h) }; withStyle(SpanStyle(fontWeight = FontWeight.ExtraLight)) { append(min) } }, color = ink, fontSize = (size.value * 0.27f).sp, letterSpacing = (-0.5).sp, maxLines = 1)
+            val desc = if (w == null) (if (m.hasLocation) "Weather, waiting" else "Add your city for the weather") else "${w.sky.label}, ${w.temp(f)} degrees, feels like ${w.temp(f, w.feelsC)}, high ${w.temp(f, w.highC)}, low ${w.temp(f, w.lowC)}" + if (w.place.isBlank()) "" else ", ${w.place}"
+            Column(Modifier.widthIn(min = 104.dp, max = 128.dp).pressable("Weather details", onClick = onWeather).clearAndSetSemantics { contentDescription = desc; role = androidx.compose.ui.semantics.Role.Button; onClick("Weather details") { onWeather(); true } }, horizontalAlignment = Alignment.CenterHorizontally) {
+                SkyArt(w?.sky ?: Sky.CLOUDY, w?.isDay ?: (now.hour in 6..19), Modifier.size(if (small) 72.dp else 92.dp, if (small) 52.dp else 66.dp))
+                if (w != null) { Text("${w.temp(f)}°", fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 28.sp); Text(w.place.ifBlank { w.sky.label }, color = ux.inkSoft, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                else if (m.hasLocation) Text("Waiting for weather", color = ux.inkSoft, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                else Row(Modifier.padding(top = 4.dp).clip(CircleShape).background(ux.pill).padding(horizontal = 11.dp, vertical = 6.dp), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) { Glyph(Glyphs.Pin, null, size = 12.dp, tint = ux.onPill); Text("Add city", color = ux.onPill, style = MaterialTheme.typography.labelMedium) }
+            }
         }
-        Text(date, color = soft, style = MaterialTheme.typography.labelLarge)
+        DayLine(now, Modifier.fillMaxWidth().height(14.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (w != null) { Fact(Glyphs.Sun, "${w.temp(f, w.highC)}° / ${w.temp(f, w.lowC)}°", "High and low"); if (w.rainChance > 0) Fact(Glyphs.Cloud, "${w.rainChance}%", "Chance of rain") }
+            m.nextAlarm?.let { Fact(Glyphs.Alarm, formatTime(it.local().toLocalTime(), m.use24h), "Next alarm") }
+            Fact(Glyphs.Bolt, "${m.device.battery}%" + if (m.device.charging) " charging" else "", "Battery")
+            if (m.weather == null || m.nextAlarm == null) Fact(Glyphs.Calendar, "Week ${now.get(java.time.temporal.WeekFields.ISO.weekOfWeekBasedYear())}", "Calendar week")
+        }
     }
 }
 
 @Composable
-private fun WeatherChip(w: Weather?, f: Boolean, hasPlace: Boolean, onClick: () -> Unit) {
-    val ux = LocalUx.current
-    val desc = if (w == null) "Weather" else "${w.sky.label}, ${w.temp(f)} degrees, feels like ${w.temp(f, w.feelsC)}" + if (w.place.isBlank()) "" else ", ${w.place}"
-    Box(Modifier.size(188.dp, 116.dp).pressable("Weather details", onClick = onClick).clearAndSetSemantics { contentDescription = desc; role = androidx.compose.ui.semantics.Role.Button; onClick("Weather details") { onClick(); true } }) {
-        GlassCard(Modifier.align(Alignment.CenterEnd).size(96.dp, 96.dp), 24.dp) {
-            Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (w != null) { Text("${w.temp(f)}°", fontSize = 28.sp, fontWeight = FontWeight.Medium, lineHeight = 30.sp); Text("Feels like ${w.temp(f, w.feelsC)}°", style = MaterialTheme.typography.labelSmall, color = ux.inkSoft, maxLines = 1) }
-                else Text(if (hasPlace) "Waiting for\nweather" else "Set your\ncity", style = MaterialTheme.typography.labelMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            }
-        }
-        SkyArt(w?.sky ?: Sky.CLOUDY, w?.isDay ?: true, Modifier.align(Alignment.CenterStart).size(98.dp, 76.dp))
+private fun Fact(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, label: String) = Row(Modifier.clearAndSetSemantics { contentDescription = "$label: $text" }, Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
+    Glyph(icon, null, size = 14.dp, tint = LocalUx.current.inkSoft); Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+}
+
+/** Midnight to midnight, with night at both ends and a sun or moon where the day is now. */
+@Composable
+private fun DayLine(now: LocalDateTime, modifier: Modifier) {
+    val at by animateFloatAsState((now.hour * 60 + now.minute) / 1440f, Springs.pick(Springs.gentle()), label = "day"); val day = now.hour in 6..19; val ux = LocalUx.current
+    Canvas(modifier.clearAndSetSemantics { }) {
+        val y = size.height / 2; val r = size.height / 2; val from = r; val to = size.width - r; val x = from + (to - from) * at; val t = 4.dp.toPx()
+        val sky = Brush.horizontalGradient(0f to Color(0xFF5B6BD6), 0.25f to Color(0xFFFF9E7A), 0.5f to Color(0xFFFFC94D), 0.78f to Color(0xFFFF8FA8), 1f to Color(0xFF5B6BD6), startX = from, endX = to)
+        drawLine(ux.ink.copy(alpha = 0.12f), Offset(from, y), Offset(to, y), t, StrokeCap.Round); drawLine(sky, Offset(from, y), Offset(x, y), t, StrokeCap.Round)
+        val c = Offset(x, y); drawCircle(Color.White, r, c); drawCircle(if (day) Color(0xFFFFB52E) else Color(0xFF5B6BD6), r * 0.68f, c)
+        if (!day) drawCircle(Color.White, r * 0.55f, c + Offset(r * 0.34f, -r * 0.2f))
     }
 }
 

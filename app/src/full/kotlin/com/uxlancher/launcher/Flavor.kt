@@ -34,6 +34,8 @@ object Flavor {
     fun enforcing() = GestureService.current != null
     fun watch(on: Boolean) = GestureService.watch(on)
     fun context(): Context? = GestureService.current
+    fun goHome() { GestureService.current?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME) }
+    fun endInBackground(c: Context, pkg: String) { runCatching { c.getSystemService(android.app.ActivityManager::class.java).killBackgroundProcesses(pkg) } }
     val access = listOf(
         Access("files", "All files", "Finds any file on shared storage in search. File names are looked up on this phone only.", "Search covers the folders you add.", Glyphs.File, if (Build.VERSION.SDK_INT < 30) Manifest.permission.READ_EXTERNAL_STORAGE else null,
             if (Build.VERSION.SDK_INT >= 30) ({ c -> Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.fromParts("package", c.packageName, null)) }) else null, AllFiles::allowed),

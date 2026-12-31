@@ -29,7 +29,9 @@ class HomeSpaces(private val c: Context) {
 /** What is left of a layout when some apps are hidden: folders shrink, and empty ones go. The stored layout is not changed. */
 fun HomeLayout.without(hidden: Set<String>): HomeLayout {
     if (hidden.isEmpty()) return this
-    val kept = items.filter { it.app == null || it.type != ItemType.APP && it.type != ItemType.SHORTCUT || it.app !in hidden }
+    // Widgets of a hidden app would still show what is in it.
+    val packages = hidden.map { it.substringBefore('/') }.toSet()
+    val kept = items.filter { it.widgetProvider == null || it.widgetProvider.substringBefore('/') !in packages }.filter { it.app == null || it.type != ItemType.APP && it.type != ItemType.SHORTCUT || it.app !in hidden }
     val used = kept.map { it.container }.toSet()
-    return HomeLayout(pages, kept.filter { it.type != ItemType.FOLDER || it.id in used })
+    return HomeLayout(pages, kept.filter { it.type != ItemType.FOLDER && it.type != ItemType.STACK || it.id in used })
 }

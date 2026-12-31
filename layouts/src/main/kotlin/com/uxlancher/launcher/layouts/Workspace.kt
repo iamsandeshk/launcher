@@ -69,17 +69,20 @@ import kotlin.math.roundToInt
 
 fun iconSize(cell: DpSize, scale: Float, label: Boolean): Dp = minOf(58.dp * scale, cell.width * 0.86f, (cell.height - if (label) 24.dp else 6.dp) * 0.92f).coerceAtLeast(20.dp)
 
+/** Stands for the Focus page in the row of pages. Never stored. */
+val LeadPage = com.uxlancher.launcher.core.PageEntity(-1, -1, PageKind.FOCUS)
+
 @Composable
-fun Workspace(m: HomeModel, st: HomeState, act: HomeActions, pager: PagerState, light: Boolean, onEmpty: (LauncherGesture) -> Unit, modifier: Modifier = Modifier, smart: @Composable () -> Unit) {
-    val pages = m.layout.pages
-    val reduce = LocalReduceMotion.current
-    HorizontalPager(pager, modifier.fillMaxSize().onGloballyPositioned { st.pageRect = it.boundsInRoot() }, key = { pages.getOrNull(it)?.id ?: it }, beyondViewportPageCount = 1,
+fun Workspace(m: HomeModel, st: HomeState, act: HomeActions, pager: PagerState, light: Boolean, onEmpty: (LauncherGesture) -> Unit, modifier: Modifier = Modifier, /** Kept free below the pages for the dots and the dock. */ foot: Dp = 0.dp, /** Drawn on a page of its own, left of the first one. */ lead: (@Composable () -> Unit)? = null, smart: @Composable () -> Unit) {
+    val pages = if (lead != null) listOf(LeadPage) + m.layout.pages else m.layout.pages; val before = if (lead != null) 1 else 0
+    val reduce = LocalReduceMotion.current; val footPx = with(LocalDensity.current) { foot.toPx() }
+    HorizontalPager(pager, modifier.fillMaxSize().onGloballyPositioned { st.pageRect = it.boundsInRoot().let { r -> r.copy(bottom = r.bottom - footPx) } }, key = { pages.getOrNull(it)?.id ?: it }, beyondViewportPageCount = 1,
         userScrollEnabled = !st.drag.dragging && st.resizing == null, snapPosition = SnapPosition.Start) { index ->
         val p = pages.getOrNull(index) ?: return@HorizontalPager
         Box(Modifier.fillMaxSize().graphicsLayer {
             apply(PageTransitions.of(m.settings.transition, pager.currentPage - index + pager.currentPageOffsetFraction, reduce))
-        }.emptySpaceTaps(p.id, { st.resizing = null }, onEmpty).semantics { contentDescription = "Home page ${index + 1} of ${pages.size}" }) {
-            if (p.kind == PageKind.SMART) smart() else GridPage(p.id, m, st, act, light)
+        }.padding(bottom = if (index < before) 0.dp else foot).emptySpaceTaps(p.id, { st.resizing = null }, onEmpty).semantics { contentDescription = if (index < before) "Focus page" else "Home page ${index + 1 - before} of ${pages.size - before}" }) {
+            if (p.kind == PageKind.FOCUS) lead?.invoke() else if (p.kind == PageKind.SMART) smart() else GridPage(p.id, m, st, act, light)
         }
     }
 }
@@ -173,17 +176,17 @@ fun Dock(m: HomeModel, st: HomeState, act: HomeActions, light: Boolean, modifier
 }
 
 @Composable
-fun PageDots(pager: PagerState, count: Int, light: Boolean, modifier: Modifier = Modifier) {
+fun PageDots(pager: PagerState, count: Int, light: Boolean, modifier: Modifier = Modifier, lead: Boolean = false) {
     if (count < 2) return
     val c = if (light) Color.White else LocalUx.current.ink
-    Row(modifier.semantics { contentDescription = "Page ${pager.currentPage + 1} of $count" }, Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
-        repeat(count) { i -> Box(Modifier.size(6.dp).graphicsLayer { val d = kotlin.math.abs(pager.currentPage + pager.currentPageOffsetFraction - i).coerceAtMost(1f); alpha = 0.95f - 0.65f * d; scaleX = 1.25f - 0.25f * d; scaleY = scaleX }.clip(CircleShape).background(c)) }
+    Row(modifier.semantics { val b = if (lead) 1 else 0; contentDescription = if (pager.currentPage < b) "Focus page" else "Page ${pager.currentPage + 1 - b} of ${count - b}" }, Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
+        repeat(count) { i -> if (lead && i == 0) Glyph(Glyphs.Focus, null, Modifier.graphicsLayer { alpha = 0.95f - 0.45f * kotlin.math.abs(pager.currentPage + pager.currentPageOffsetFraction).coerceAtMost(1f) }, size = 13.dp, tint = c) else Box(Modifier.size(6.dp).graphicsLayer { val d = kotlin.math.abs(pager.currentPage + pager.currentPageOffsetFraction - i).coerceAtMost(1f); alpha = 0.95f - 0.65f * d; scaleX = 1.25f - 0.25f * d; scaleY = scaleX }.clip(CircleShape).background(c)) }
     }
 }
 
 /** While an icon is held at the edge, flip to the next page. At the end a new page is made. */
 @Composable
-fun EdgeFlip(st: HomeState, pager: PagerState, count: Int, onNewPage: () -> Unit) {
+fun EdgeFlip(st: HomeState, pager: PagerState, count: Int, first: Int = 0, onNewPage: () -> Unit) {
     var made by remember { mutableStateOf(false) }
     val edge = with(LocalDensity.current) { 26.dp.toPx() }
     val pages by rememberUpdatedState(count); val create by rememberUpdatedState(onNewPage)
@@ -199,7 +202,7 @@ fun EdgeFlip(st: HomeState, pager: PagerState, count: Int, onNewPage: () -> Unit
             if (since < 450) continue
             since = -350
             val next = pager.currentPage + dir
-            if (next in 0 until pages) pager.animateScrollToPage(next)
+            if (next in first until pages) pager.animateScrollToPage(next)
             else if (dir > 0 && !made) { made = true; create(); delay(150); if (pager.currentPage + 1 < pages) pager.animateScrollToPage(pager.currentPage + 1) }
         }
     }

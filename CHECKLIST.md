@@ -77,7 +77,7 @@ How each item was checked:
 ## Focus (1.1)
 | Feature | Checked |
 | --- | --- |
-| Start and end a focus from the panel; wallpaper follows it | T S E |
+| Focus page as page −1, the only place for it; start with a length, end; wallpaper follows it | T S E |
 | Hidden apps; categories with exceptions; phone, clock and Settings always stay | T S E |
 | Own pages and dock; the usual pages are never touched | T |
 | Locks: wait, sentence, screen lock, until the end | T S (wait, sentence), screen lock B |
@@ -86,13 +86,26 @@ How each item was checked:
 | Running notification with a clock | E, its buttons B |
 | A running focus survives an update and a hard restart | E |
 | Schedules, over midnight and a clock change | T |
-| Goal from a task, done from the panel | T S |
+| Goal from a task, done from the page | T S |
 | Seven days and streak | T E |
 | Assistant: "start work focus", "focus for 25 minutes", "end focus", "note that …" | T |
 | Quick note, dark theme, media volume | Note: T; others B |
 | Torch, quick settings tile, photo wallpaper per focus | B |
 | Backup with focus modes, their pages, limits and note; 1.0 backups still restore | T |
 | Update from 1.0.0 keeps the layout | E |
+
+## Strict focus and Sleep (1.2)
+| Feature | Checked |
+| --- | --- |
+| Apps that were not added: gone from Home, drawer and search until the end, no extra minutes | T |
+| Opened from elsewhere: closed at once, Home comes back | E |
+| Four looks of the running time | T S |
+| Three exit tokens a month; none left means no early end | T S |
+| Sleep: time, note and Phone only; Home cannot be reached | T S E |
+| Night notes on the Focus page, deleted with two taps, never in a backup | T S |
+| 8 hours at most, Sleep 1 hour at least, for lengths, rounds and schedules | T |
+| Focus modes of version 1.1 become strict lists of allowed apps | T E |
+| "Silk" instead of the grey default wallpaper; new time and weather widget | T S E |
 
 ## App limits and locks (1.1)
 | Feature | Checked |

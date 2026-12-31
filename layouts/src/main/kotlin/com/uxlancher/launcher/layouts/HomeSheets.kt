@@ -57,13 +57,12 @@ fun HomeSheet(title: String, onClose: () -> Unit, content: @Composable ColumnSco
 }
 
 @Composable
-fun HomeMenu(locked: Boolean, lockedBy: String?, onFocus: () -> Unit, onWallpaper: () -> Unit, onWidgets: () -> Unit, onPages: () -> Unit, onSettings: () -> Unit, onLock: () -> Unit, onClose: () -> Unit) = HomeSheet("Home menu", onClose) {
+fun HomeMenu(locked: Boolean, lockedBy: String?, onWallpaper: () -> Unit, onWidgets: () -> Unit, onPages: () -> Unit, onSettings: () -> Unit, onLock: () -> Unit, onClose: () -> Unit) = HomeSheet("Home menu", onClose) {
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
         MenuTile(Glyphs.Image, "Wallpaper") { onClose(); onWallpaper() }; MenuTile(Glyphs.Widgets, "Widgets", !locked) { onClose(); onWidgets() }
         MenuTile(Glyphs.Pages, "Pages", !locked) { onClose(); onPages() }; MenuTile(Glyphs.Settings, "Settings") { onClose(); onSettings() }
     }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-        PillButton("Focus", Modifier.weight(1f), Glyphs.Focus) { onClose(); onFocus() }
         PillButton(if (lockedBy != null) "Locked by $lockedBy" else if (locked) "Unlock layout" else "Lock layout", Modifier.weight(1f), Glyphs.Lock, primary = false, enabled = lockedBy == null) { onLock() }
     }
 }

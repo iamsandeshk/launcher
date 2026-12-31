@@ -50,9 +50,11 @@ class ActionRunner(private val c: Context, private val g: Graph, private val onL
     }
     private fun focus(a: AssistantAction.Focus): String {
         val s = g.focus.state.value ?: return "One moment, please try again."
-        if (a.stop) { c.openFocus(); return if (s.session == null && s.timer == null) "No focus is running." else "End it in the panel." }
+        if (a.stop) { c.openFocus(); return if (s.session == null && s.timer == null) "No focus is running." else "See the Focus page." }
         val m = if (a.mode.isBlank()) null else s.modes.firstOrNull { it.name.equals(a.mode.trim(), true) || it.id.equals(a.mode.trim(), true) } ?: s.modes.firstOrNull { it.name.startsWith(a.mode.trim(), true) } ?: return "You have no focus called “${a.mode}”. Yours are ${s.modes.joinToString { it.name }}."
-        if (s.guarded && m != null) { c.openFocus(); return "${s.mode?.name} is locked. End it in the panel first." }
+        if (s.guarded && (m != null || s.timer != null)) { c.openFocus(); return "${s.mode?.name} is locked. It has to end first." }
+        // A strict focus cannot be undone, so it is confirmed on its page.
+        if (m?.strict == true) { g.toStart.value = m.id to a.minutes; c.openFocus(); return "Confirm ${m.name} on the Focus page." }
         g.scope.launch { if (m != null) g.focus.start(m.id, a.minutes) else g.focus.startTimer(a.minutes?.let { TimerPlan(it.coerceAtMost(180), 5, 1) } ?: s.plan) }
         return if (m != null) "${m.name} is on." else "Your focus timer is running."
     }

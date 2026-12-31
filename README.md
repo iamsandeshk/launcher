@@ -19,15 +19,17 @@ Both use the same package name, so only one can be installed at a time.
 
 ## Focus
 
-Open the panel with the round button on the smart page, by spreading two fingers on Home, from the Home menu, the quick settings tile, or by telling the assistant "start work focus" or "focus for 25 minutes".
+The Focus page is page −1: swipe right from your first page. Spreading two fingers on Home, the quick settings tile, the running notification and the assistant ("start work focus") lead there too. Tapping a focus asks for its length first, at most 8 hours, and then starts it.
 
-- **Focus modes**: Work, Study, Personal, Reading and Sleep are ready, and you can add your own. Each one has its own wallpaper, apps to show or hide, optional pages and dock of its own, notification silence, length or timer, and schedule.
-- **Locks**: ending a focus early can take one tap, a 30 second wait, a typed sentence, your screen lock, or not be possible before its time is over.
-- **Timer**: rounds and breaks, pause, skip, a goal picked from your tasks, and your last seven days.
+- **Strict**, the default: only the apps you added stay. All others leave Home, the drawer and search, also during breaks. Opened from anywhere else (Play Store, notification, recent apps) they are closed at once and Home comes back. That last part needs the "Gestures and limits service" and works in `full` only.
+- **Running focus**: a black page with the time as ring, dots, dial or large digits (tap it to change), your tasks, the apps of this focus, Phone and Emergency (fills in 112, you press call).
+- **Exit tokens**: a strict focus can be ended early three times a month, and not otherwise.
+- **Sleep**: 1 to 8 hours. A black screen with the time, a note and Phone, and nothing else. Notes are kept in the launcher only, not in backups, and are on the Focus page afterwards.
+- **Focus modes**: Work, Study, Personal, Reading and Sleep are ready, and you can add your own. Each has its own apps, wallpaper, optional pages and dock, notification silence, length or rounds, and schedule. Switch off "Strict" for one that may be ended with a tap, a 30 second wait, a typed sentence or your screen lock.
 - **App rules**: a daily limit (optionally strict), a pause before opening, or your screen lock.
-- **Panel**: torch, dark theme, media volume, screen time and a quick note.
+- **Controls**: torch, dark theme, media volume, screen time, a quick note and your last seven days.
 
-Long-press a focus tile to edit it. Phone, clock, Settings and keyboards can never be blocked.
+Long-press a focus tile to edit it. Phone, clock, Android's Settings and keyboards are never closed, so calls, alarms and the way back always work.
 
 ## Build the APK
 
@@ -102,14 +104,16 @@ Things an emulator cannot show. Please try these on a real phone.
 - [ ] Notification dots appear and go away
 
 **Focus**
-- [ ] Start Work: wallpaper, apps and notification silence change. End it: all three go back
+- [ ] Turn on the "Gestures and limits service", then start Work: wallpaper, apps and notification silence change. End it: all three go back
+- [ ] During Work, open a hidden app from the Play Store, a notification and recent apps: it closes and Home comes back
+- [ ] Sleep: only the time, a note and Phone. A call rings, an alarm rings, the note is on the Focus page afterwards
 - [ ] Give a focus its own pages, arrange them, end it: your usual pages are untouched
 - [ ] Set a photo as the wallpaper of one focus
 - [ ] The timer's end is heard with the screen off, after a full 25 minutes
 - [ ] A scheduled focus starts and ends by itself, also after a restart
 - [ ] Daily limit: with the service on (`full`), the app closes when its time is up
 - [ ] Screen lock on an app: fingerprint, face and PIN
-- [ ] Try each way of locking a focus; add the quick settings tile
+- [ ] End a strict focus with an exit token; try each way of locking one that is not strict; add the quick settings tile
 
 **Search and assistant**
 - [ ] Contacts, files, and (full) messages

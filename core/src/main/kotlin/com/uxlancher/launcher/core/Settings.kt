@@ -32,7 +32,7 @@ data class LauncherSettings(
     /** 0 is clear, 1 is milky. */
     val glassMilk: Float = 0.5f,
     val reduceMotion: Boolean = false,
-    val wallpaper: String = "preset:frost",
+    val wallpaper: String = "preset:silk",
     val wallpaperParallax: Boolean = true,
     val wallpaperDepth: Boolean = true,
     // Home
@@ -77,7 +77,7 @@ data class LauncherSettings(
     val fahrenheit: Boolean = false,
 ) {
     /** Clamp values which may come from an old backup or a hand-edited file. */
-    fun sanitized() = copy(
+    fun sanitized() = copy(wallpaper = currentWallpaper(wallpaper),
         columns = columns.coerceIn(3, 8), rows = rows.coerceIn(3, 8), dockCount = dockCount.coerceIn(3, 7),
         drawerColumns = drawerColumns.coerceIn(3, 7), iconSize = iconSize.finite(1f).coerceIn(0.6f, 1.4f),
         labelSize = labelSize.finite(12f).coerceIn(9f, 18f), glassBlur = glassBlur.finite(18f).coerceIn(0f, 40f),
@@ -112,6 +112,9 @@ data class LauncherSettings(
 }
 
 private fun Float.finite(fallback: Float) = if (isFinite()) this else fallback
+
+/** The grey "Frost" of versions 1.0 and 1.1 became "Silk". */
+fun currentWallpaper(id: String) = if (id == "preset:frost") "preset:silk" else id
 
 val LauncherJson = Json { ignoreUnknownKeys = true; encodeDefaults = true; coerceInputValues = true }
 

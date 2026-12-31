@@ -16,5 +16,7 @@ object Flavor {
     fun enforcing() = false
     fun watch(@Suppress("UNUSED_PARAMETER") on: Boolean) = Unit
     fun context(): Context? = null
+    fun goHome() = Unit
+    fun endInBackground(c: Context, pkg: String) = Unit
     val access = emptyList<Access>()
 }

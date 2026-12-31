@@ -43,6 +43,24 @@ class HomeActivityTest {
         c.pause().stop().destroy()
     }
 
+    @Test fun theFocusPageIsLeftOfTheFirstOneAndSleepClosesHome() {
+        val c = Robolectric.buildActivity(MainActivity::class.java, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)); val a = c.get()
+        runBlocking { a.graph.settings.update { it.copy(onboarded = true) } }
+        c.setup(); awaitLayout(a)
+        fun swipe(from: Float, to: Float, y: Float) { rule.onRoot().performTouchInput { swipe(androidx.compose.ui.geometry.Offset(width * from, height * y), androidx.compose.ui.geometry.Offset(width * to, height * y), 150) }; rule.waitForIdle() }
+        // Also over the time widget and over the empty space below it.
+        for (y in listOf(.12f, .3f)) { swipe(.15f, .9f, y); rule.onNodeWithContentDescription("Focus page").assertIsDisplayed(); rule.onNodeWithText("Timer only").assertExists(); rule.onNodeWithContentDescription("Open all apps").assertDoesNotExist(); swipe(.9f, .1f, .05f); rule.onNodeWithText("How can I help?").assertIsDisplayed() }
+        a.ui.toFocus = true; rule.waitForIdle(); rule.onNodeWithText("Timer only").assertExists(); assertEquals(0, a.ui.pager!!.currentPage)
+        c.windowFocusChanged(true).pause(); c.newIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)); c.resume(); rule.waitForIdle(); assertEquals(HomeUi.HOME, a.ui.pager!!.currentPage)
+
+        runBlocking { a.graph.focus.start("sleep", 60) }; rule.waitUntil("sleep", 10_000) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50)); a.graph.focus.state.value!!.sleeping }; rule.waitForIdle()
+        rule.onNodeWithText("Sleep session").assertIsDisplayed(); rule.onNodeWithText("How can I help?").assertDoesNotExist(); rule.onNodeWithText("Focus apps").assertDoesNotExist()
+        swipe(.9f, .1f, .5f); rule.onRoot().performTouchInput { swipe(androidx.compose.ui.geometry.Offset(width * .5f, height * .9f), androidx.compose.ui.geometry.Offset(width * .5f, height * .1f), 150) }; a.onBackPressedDispatcher.onBackPressed(); rule.waitForIdle()
+        rule.onNodeWithText("Sleep session").assertIsDisplayed(); assertEquals(0f, a.ui.drawer.value); rule.onNodeWithContentDescription("Search").assertDoesNotExist()
+        runBlocking { a.graph.focus.useToken() }; rule.waitUntil("awake", 10_000) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50)); !a.graph.focus.state.value!!.sleeping }; rule.waitForIdle(); rule.onNodeWithText("Timer only").assertExists()
+        c.pause().stop().destroy()
+    }
+
     /** A flick over a card, delivered in a few large steps as on a phone that is busy. */
     @OptIn(ExperimentalTestApi::class)
     @Test fun aQuickFlickOpensTheDrawer() {

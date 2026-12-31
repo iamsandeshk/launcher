@@ -93,6 +93,6 @@ class ScreenTest {
     @Test fun az() = drawer(DrawerLayout.A_Z)
     @Test fun vertical() = drawer(DrawerLayout.VERTICAL)
     @Test fun paged() = drawer(DrawerLayout.PAGED)
-    @Test fun menuAndPages() { val s = LauncherSettings(); var pages by mutableStateOf(false); rule.setContent { Frame(s) { if (pages) PageEditor(Sample.home(s), 2, {}, { act.log += "delete $it" }, { a, b -> act.log += "page $a to $b" }, {}, {}) else HomeMenu(false, null, {}, {}, {}, { pages = true }, {}, {}, {}) } }; shot("menu"); rule.onNodeWithText("Pages").performClick(); rule.waitForIdle(); Thread.sleep(300); rule.waitForIdle(); shot("pages")
+    @Test fun menuAndPages() { val s = LauncherSettings(); var pages by mutableStateOf(false); rule.setContent { Frame(s) { if (pages) PageEditor(Sample.home(s), 2, {}, { act.log += "delete $it" }, { a, b -> act.log += "page $a to $b" }, {}, {}) else HomeMenu(false, null, {}, {}, { pages = true }, {}, {}, {}) } }; shot("menu"); rule.onNodeWithText("Pages").performClick(); rule.waitForIdle(); Thread.sleep(300); rule.waitForIdle(); shot("pages")
         rule.onNodeWithContentDescription("Move page 2 left").performClick(); assertEquals("page 2 to 0", act.log.last()); rule.onNodeWithContentDescription("Delete page 2").performClick(); assertFalse(act.log.last().startsWith("delete")); rule.onNodeWithText("Delete").performClick(); assertEquals("delete 2", act.log.last()) }
 }

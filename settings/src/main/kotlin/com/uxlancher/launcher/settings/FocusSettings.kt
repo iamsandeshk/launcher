@@ -49,12 +49,13 @@ private fun SettingsDeps.edit(id: String, f: (FocusMode) -> FocusMode) { scope.l
 @Composable
 internal fun FocusPage(d: SettingsDeps, go: (String) -> Unit, back: () -> Unit) = Page("Focus", back) {
     val s = d.focus.state.collectAsState().value ?: return@Page; val n = rememberResumes(); var k by remember { mutableIntStateOf(0) }; val ctx = LocalContext.current; val ask = rememberAsk { k++ }
-    Note("Each focus can have its own wallpaper, apps, pages, lock and timer. Start one from the round button on the Smart page, the Home menu, a gesture, quick settings, or by telling the assistant.")
+    Note("Each focus can have its own wallpaper, apps, pages, lock and timer. Start one on the Focus page, left of your first page. A gesture, quick settings and the assistant take you there too.")
     Locked(s)
     Group("Focus modes") {
-        s.modes.forEach { m -> NavRow(m.name, listOf(m.filter.title, if (m.schedule.on) m.schedule.words() else null).filterNotNull().joinToString(" · "), Glyphs.mode(m.icon), trailing = { Box(Modifier.size(14.dp).clip(CircleShape).background(modeColour(m.colour).first)) }) { go("mode:${m.id}") } }
+        s.modes.forEach { m -> NavRow(m.name, listOf(if (m.sleep) "Only the phone" else m.filter.title, if (m.schedule.on) m.schedule.words() else null).filterNotNull().joinToString(" · "), Glyphs.mode(m.icon), trailing = { Box(Modifier.size(14.dp).clip(CircleShape).background(modeColour(m.colour).first)) }) { go("mode:${m.id}") } }
         NavRow("New focus", "Start with an empty one", Glyphs.Plus, enabled = !s.guarded) { val id = "f" + System.currentTimeMillis().toString(36); d.scope.launch { d.focus.change { it.copy(modes = it.modes + FocusMode(id, "My focus", colour = it.modes.size)) }; go("mode:$id") } }
     }
+    Group("Look of the running time") { ChoiceRow("Timer", TimerFace.entries, s.face, { it.title }) { v -> d.scope.launch { d.focus.change { it.copy(face = v) } } } }
     Group("Focus timer") {
         val p = s.plan; fun set(x: TimerPlan) { d.scope.launch { d.focus.change { it.copy(plan = x) } } }
         SliderRow("Focus", p.work.toFloat(), 5f..120f, 22, { "${it.roundToInt()} min" }) { set(p.copy(work = it.roundToInt())) }; SliderRow("Break", p.rest.toFloat(), 1f..30f, 28, { "${it.roundToInt()} min" }) { set(p.copy(rest = it.roundToInt())) }; SliderRow("Rounds", p.rounds.toFloat(), 1f..8f, 6, { "${it.roundToInt()}" }) { set(p.copy(rounds = it.roundToInt())) }
@@ -79,40 +80,43 @@ internal fun ModePage(d: SettingsDeps, id: String, go: (String) -> Unit, back: (
         Box(Modifier.size(48.dp).clip(CircleShape).background(if (on) modeColour(m.colour).first else MaterialTheme.colorScheme.surfaceContainer).selectable(on, role = Role.RadioButton) { d.edit(id) { it.copy(icon = g.name) } }.semantics { contentDescription = "Picture: ${g.name}" }, Alignment.Center) { Glyph(g, null, tint = if (on) Color.White else MaterialTheme.colorScheme.onSurface) } } }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) { ModeColours.forEachIndexed { i, c -> val on = Math.floorMod(m.colour, ModeColours.size) == i
         Box(Modifier.size(48.dp).selectable(on, role = Role.RadioButton) { d.edit(id) { it.copy(colour = i) } }.semantics { contentDescription = "Colour ${i + 1}" }.border(if (on) 3.dp else 0.dp, if (on) MaterialTheme.colorScheme.onSurface else Color.Transparent, CircleShape).padding(7.dp).clip(CircleShape).background(c.first)) } }
-    Group("Wallpaper") { ModeWallpaper(d, m) }
+    if (!m.sleep) Group("Wallpaper") { ModeWallpaper(d, m) }
+    if (m.sleep) Note("While Sleep is on there is only a black screen with the time, a note and the phone. No other app can be opened, and Home stays closed. Alarms still ring. What you write is kept in the launcher only and is on the Focus page afterwards.") else {
     Group("Apps") {
-        ChoiceRow("Show", AppFilter.entries, m.filter, { it.title }) { v -> d.edit(id) { it.copy(filter = v) } }
+        ChoiceRow("Show", listOf(AppFilter.ALL, AppFilter.ONLY), m.filter, { it.title }) { v -> d.edit(id) { it.copy(filter = v) } }
         if (m.filter != AppFilter.ALL) { val n = apps.orEmpty().count { !d.canRestrict(it.key.pkg) || m.allows(it.key.toString(), it.category) }; NavRow("Choose apps", "$n of ${apps.orEmpty().size} are shown. Phone, clock and settings always are.", Glyphs.Apps) { go("modeapps:$id") } }
-        SwitchRow("Allow everything during breaks", "Hidden apps come back between the rounds of the timer.", m.openOnBreak, m.filter != AppFilter.ALL) { v -> d.edit(id) { it.copy(openOnBreak = v) } }
+        SwitchRow("Strict", "Apps you have not added stay hidden, and close at once however they are opened, until the time is up. Ending it early takes one of three exit tokens a month.", m.strict) { v -> d.edit(id) { it.copy(strict = v) } }
+        if (!m.strict) SwitchRow("Allow everything during breaks", "Hidden apps come back between the rounds of the timer.", m.openOnBreak, m.filter != AppFilter.ALL) { v -> d.edit(id) { it.copy(openOnBreak = v) } }
     }
-    if (m.filter != AppFilter.ALL) Note(if (d.full) "Apps that are not shown also do not open from search or the assistant. With the gestures and limits service on, they are closed when opened from elsewhere too." else "Apps that are not shown also do not open from search or the assistant. Android lets this version hold back only what is opened from Home, not from a notification or another app.")
+    if (m.filter != AppFilter.ALL) Note(if (d.full) "Apps that are not shown also do not open from search or the assistant. With the gestures and limits service on, they are closed when opened from elsewhere too, for example from the Play Store." else "Apps that are not shown also do not open from search or the assistant. Android lets this version hold back only what is opened from Home, not from a notification or another app.")
     Group("Home Screen") {
         SwitchRow("Own pages and dock", if (m.ownHome) "Arrange them while this focus is on. Your usual pages stay as they are." else "Your usual pages, without the hidden apps.", m.ownHome) { v -> d.edit(id) { it.copy(ownHome = v) } }
         SwitchRow("Lock layout", if (!m.ownHome && m.filter != AppFilter.ALL) "Always on while hidden apps leave gaps on your usual pages." else "Icons cannot be moved while it is on.", m.lockLayout || !m.ownHome && m.filter != AppFilter.ALL, m.ownHome || m.filter == AppFilter.ALL) { v -> d.edit(id) { it.copy(lockLayout = v) } }
         SwitchRow("Hide notification dots", null, m.hideDots) { v -> d.edit(id) { it.copy(hideDots = v) } }
     }
+    }
     Group("Length") {
-        SwitchRow("Work in rounds", m.timer?.let { "${it.rounds} × ${it.work} min with ${it.rest} min breaks. It ends after the last one." } ?: "Starts a focus timer with it.", m.timer != null) { v -> d.edit(id) { it.copy(timer = if (v) s.plan else null) } }
+        if (!m.sleep) SwitchRow("Work in rounds", m.timer?.let { "${it.rounds} × ${it.work} min with ${it.rest} min breaks. It ends after the last one." } ?: "Starts a focus timer with it.", m.timer != null) { v -> d.edit(id) { it.copy(timer = if (v) s.plan else null) } }
         val t = m.timer
         if (t != null) { SliderRow("Focus", t.work.toFloat(), 5f..120f, 22, { "${it.roundToInt()} min" }) { v -> d.edit(id) { it.copy(timer = t.copy(work = v.roundToInt())) } }; SliderRow("Break", t.rest.toFloat(), 1f..30f, 28, { "${it.roundToInt()} min" }) { v -> d.edit(id) { it.copy(timer = t.copy(rest = v.roundToInt())) } }; SliderRow("Rounds", t.rounds.toFloat(), 1f..8f, 6, { "${it.roundToInt()}" }) { v -> d.edit(id) { it.copy(timer = t.copy(rounds = v.roundToInt())) } } }
-        else ChoiceRow("Ends after", listOf(0, 15, 30, 45, 60, 90, 120, 180, 240, 480), m.minutes, { if (it == 0) "Until I end it" else FocusStats.duration(it) }) { v -> d.edit(id) { it.copy(minutes = v) } }
-        SwitchRow("Count as focus time", null, m.counts) { v -> d.edit(id) { it.copy(counts = v) } }
+        else ChoiceRow("Ends after", if (m.sleep) (1..8).map { it * 60 } else listOf(0, 15, 30, 45, 60, 90, 120, 180, 240, 360, 480), m.minutes, { if (it != 0) FocusStats.duration(it) else if (m.strict) "Ask each time" else "Until I end it" }) { v -> d.edit(id) { it.copy(minutes = v) } }
+        if (!m.sleep) SwitchRow("Count as focus time", null, m.counts) { v -> d.edit(id) { it.copy(counts = v) } }
     }
     Group("Lock and silence") {
-        ChoiceRow("To end it early", ExitLock.entries, m.exit, { it.title }, m.exit.text) { v -> if (v == ExitLock.SCREEN_LOCK) d.confirm(ctx as Activity) { d.edit(id) { it.copy(exit = v) } } else d.edit(id) { it.copy(exit = v) } }
+        if (!m.strict) ChoiceRow("To end it early", ExitLock.entries, m.exit, { it.title }, m.exit.text) { v -> if (v == ExitLock.SCREEN_LOCK) d.confirm(ctx as Activity) { d.edit(id) { it.copy(exit = v) } } else d.edit(id) { it.copy(exit = v) } }
         ChoiceRow("Do Not Disturb", Silence.entries, m.silence, { it.title }, if (m.silence != Silence.OFF && !Accesses.silence.granted(ctx)) "Needs permission. Tap Permissions below." else null) { v -> d.edit(id) { it.copy(silence = v) }; if (v != Silence.OFF && !Accesses.silence.granted(ctx)) ask(Accesses.silence) }
     }
     Group("Schedule") {
-        val x = m.schedule; fun pick(at: Int, f: (Int) -> FocusSchedule) = TimePickerDialog(ctx, { _, h, min -> d.edit(id) { it.copy(schedule = f(h * 60 + min)) } }, at / 60, at % 60, DateFormat.is24HourFormat(ctx)).show()
-        SwitchRow("Start by itself", x.words(), x.on) { v -> d.edit(id) { it.copy(schedule = x.copy(on = v)) } }
+        val x = m.schedule; fun plan(v: FocusSchedule) { d.scope.launch { d.focus.plan(id, v) } }; fun pick(at: Int, f: (Int) -> FocusSchedule) = TimePickerDialog(ctx, { _, h, min -> plan(f(h * 60 + min)) }, at / 60, at % 60, DateFormat.is24HourFormat(ctx)).show()
+        SwitchRow("Start by itself", x.words() + ". At most 8 hours.", x.on) { v -> plan(x.copy(on = v)) }
         if (x.on) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), Arrangement.SpaceBetween) { (1..7).forEach { n -> val on = n in x.days
-                Box(Modifier.size(42.dp).toggleable(on, role = Role.Checkbox) { v -> d.edit(id) { it.copy(schedule = x.copy(days = if (v) x.days + n else x.days - n)) } }.semantics { contentDescription = day(n, TextStyle.FULL) }.clip(CircleShape).background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh), Alignment.Center) { Text(day(n, TextStyle.NARROW), color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface) } } }
+                Box(Modifier.size(42.dp).toggleable(on, role = Role.Checkbox) { v -> plan(x.copy(days = if (v) x.days + n else x.days - n)) }.semantics { contentDescription = day(n, TextStyle.FULL) }.clip(CircleShape).background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh), Alignment.Center) { Text(day(n, TextStyle.NARROW), color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface) } } }
             NavRow("From", time(x.start), Glyphs.Clock) { pick(x.start) { x.copy(start = it) } }; NavRow("To", time(x.end) + if (x.end <= x.start) ", the next day" else "", Glyphs.Clock) { pick(x.end) { x.copy(end = it) } }
         }
     }
     NavRow("Permissions", null, Glyphs.Lock) { go("permissions") }
-    Actions { PillButton("Delete this focus", icon = Glyphs.Trash, primary = false) { sure = true } }
+    if (!m.sleep) Actions { PillButton("Delete this focus", icon = Glyphs.Trash, primary = false) { sure = true } }
     if (sure) AlertDialog({ sure = false }, { TextButton({ sure = false; d.deleteMode(id); back() }) { Text("Delete") } }, dismissButton = { TextButton({ sure = false }) { Text("Cancel") } }, title = { Text("Delete ${m.name}?") }, text = { Text("Its own pages and wallpaper photo go with it. Your apps and your usual Home Screen stay.") })
 }
 
@@ -136,9 +140,9 @@ internal fun ModeAppsPage(d: SettingsDeps, id: String, back: () -> Unit) = Page(
     val s = d.focus.state.collectAsState().value ?: return@Page; val m = s.modes.firstOrNull { it.id == id } ?: return@Page; if (s.guarded) { Locked(s); return@Page }
     val prefs by d.appDao.prefs().collectAsState(emptyList()); val cats = remember(prefs) { prefs.associate { p -> p.app to AppCategory.entries.firstOrNull { it.name == p.category } } }; val all by d.apps.apps.collectAsState()
     fun cat(a: AppInfo) = cats[a.key.toString()] ?: a.category
-    Note(if (m.filter == AppFilter.ONLY) "Switched on apps are shown. A category also covers apps you install later." else "Switched on apps are hidden. A category also covers apps you install later.")
+    Note("Switched on apps are part of this focus. Everything else is hidden. A category also covers apps you install later.")
     Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) { AppCategory.entries.forEach { c -> FilterChip(c in m.categories, { val inside = all.orEmpty().filter { cat(it) == c }.map { it.key.toString() }.toSet(); d.edit(id) { it.copy(categories = if (c in it.categories) it.categories - c else it.categories + c, apps = it.apps - inside) } }, { Text(c.title) }) } }
-    AppRows(d) { a, p -> val k = a.key.toString(); Row(verticalAlignment = Alignment.CenterVertically) { AppIcon(a, 40.dp); Box(Modifier.weight(1f)) { val free = !d.canRestrict(a.key.pkg); SwitchRow(p?.label ?: a.label, if (free) "Always available" else cat(a).title, if (free) m.filter == AppFilter.ONLY else m.chosen(k, cat(a)), !free) { d.edit(id) { it.copy(apps = if (k in it.apps) it.apps - k else it.apps + k) } } } } }
+    AppRows(d) { a, p -> val k = a.key.toString(); Row(verticalAlignment = Alignment.CenterVertically) { AppIcon(a, 40.dp); Box(Modifier.weight(1f)) { val free = !d.canRestrict(a.key.pkg); SwitchRow(p?.label ?: a.label, if (free) "Always available" else cat(a).title, if (free) true else m.chosen(k, cat(a)), !free) { d.edit(id) { it.copy(apps = if (k in it.apps) it.apps - k else it.apps + k) } } } } }
 }
 
 @Composable

@@ -16,6 +16,8 @@ One Gradle module per area, so each can be built and tested by itself.
 | `:baselineprofile` | Baseline profile generator and startup benchmark |
 
 Order of work: core → gestures and design → widgets and icons → search → AI → layouts → settings → app → tests, release builds, documents.
+Version 1.2: Focus page left of Home → strict focus, exit tokens, Sleep → new default wallpaper and time widget.
+
 Version 1.1: focus engine → pages of their own per focus → control panel and cards → app limits and locks → settings → tests, device run, documents.
 After each module: build, test, fix, commit.
 

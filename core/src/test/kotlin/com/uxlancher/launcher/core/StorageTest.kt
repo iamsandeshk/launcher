@@ -152,7 +152,9 @@ class StorageTest {
         seedPage(); val store = SettingsStore(DataStoreFactory.create(SettingsSerializer, scope = backgroundScope) { java.io.File(tmp.root, "s2.json") }, backgroundScope)
         val f = focus(backgroundScope); val spaces = HomeSpaces(ctx); spaces.of("reading").seed(emptyList(), listOf(AppKey("p.z", "c")), 4, 4)
         f.change { it.copy(note = "hello", rules = mapOf("p.a" to AppRule(30))) }; f.mode("work") { it.copy(name = "Office", wallpaper = it.photo) }; f.start("work")
-        val b = BackupManager(store, repo, db, TaskRepository(ctx, db.tasks()), f, spaces); val json = b.export()
+        val b = BackupManager(store, repo, db, TaskRepository(ctx, db.tasks()), f, spaces); f.night(7, "only here"); val json = b.export(); assertFalse("only here" in json)
+        // A locked focus is not left by restoring a file, and what was written at night outlives a restore.
+        b.restore(json); assertNotNull(f.current().session); assertEquals("only here", f.current().nights.single().text)
         f.stop(); f.change { FocusState() }; spaces.of("reading").replaceAll(LayoutSnapshot(listOf(PageEntity(1, 0)), emptyList()), 4, 4); b.restore(json)
         f.current().let { assertNull(it.session); assertEquals("hello", it.note); assertEquals("Office", it.modes.first().name); assertNull(it.modes.first().wallpaper); assertEquals(30, it.rules["p.a"]!!.minutes) }
         assertEquals("p.z/c#0", spaces.of("reading").items().single().app); spaces.delete("reading")

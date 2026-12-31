@@ -48,7 +48,7 @@ import kotlin.math.sin
 
 /** Built-in wallpapers are drawn by code: no image files, any screen size, light and dark. */
 enum class Preset(val title: String, val light: List<Color>, val dark: List<Color>, val style: Style) {
-    FROST("Frost", listOf(Color(0xFFD2D5DE), Color(0xFFC3C7D3), Color(0xFFA5AAC1), Color(0xFF8D9CB9)), listOf(Color(0xFF262932), Color(0xFF1D212D), Color(0xFF171D30), Color(0xFF101A33)), Style.MIST),
+    SILK("Silk", listOf(Color(0xFFBCD6FF), Color(0xFFD3D0FF), Color(0xFFF3CFEA), Color(0xFFFFD9C7)), listOf(Color(0xFF0A1030), Color(0xFF16154A), Color(0xFF2C1748), Color(0xFF3A1A3C)), Style.SILK),
     SKY("Clear sky", listOf(Color(0xFFDDF9FF), Color(0xFFD5EDFF), Color(0xFFCFDDFF)), listOf(Color(0xFF0C2230), Color(0xFF11213C), Color(0xFF171B3E)), Style.ORBS),
     DUNES("Dunes", listOf(Color(0xFFF7E9DD), Color(0xFFEBC9B2), Color(0xFFC98F78)), listOf(Color(0xFF2A1E22), Color(0xFF3B2630), Color(0xFF53303A)), Style.HILLS),
     TIDE("Tide", listOf(Color(0xFFE3F4EF), Color(0xFFA9D8D3), Color(0xFF5E9FAE)), listOf(Color(0xFF0B1D22), Color(0xFF10303A), Color(0xFF174755)), Style.HILLS),
@@ -56,11 +56,12 @@ enum class Preset(val title: String, val light: List<Color>, val dark: List<Colo
     AURORA("Aurora", listOf(Color(0xFFE2F6F0), Color(0xFFD5E3FA), Color(0xFFE6D8F8)), listOf(Color(0xFF07161D), Color(0xFF0B1B2C), Color(0xFF1B1636)), Style.RIBBONS),
     LAGOON("Liquid", listOf(Color(0xFFCFE3FF), Color(0xFFB9CBF8), Color(0xFFD9C2F2)), listOf(Color(0xFF0B1230), Color(0xFF121A42), Color(0xFF24174A)), Style.DROPS),
     MIDNIGHT("Midnight", listOf(Color(0xFF2A3150), Color(0xFF1B2140), Color(0xFF10142B)), listOf(Color(0xFF070A16), Color(0xFF090D1E), Color(0xFF0C1026)), Style.STARS),
+    BLACK("Black", listOf(Color.Black, Color.Black), listOf(Color.Black, Color.Black), Style.NONE),
     PLAIN("Paper", listOf(Color(0xFFFFFFFF), Color(0xFFF4F5F8)), listOf(Color(0xFF0C0D11), Color(0xFF14161C)), Style.NONE);
 
-    enum class Style { MIST, ORBS, HILLS, RIBBONS, DROPS, STARS, NONE }
+    enum class Style { SILK, ORBS, HILLS, RIBBONS, DROPS, STARS, NONE }
     /** Dark in both themes, so text on it is always white. */
-    val night get() = style == Style.STARS
+    val night get() = style == Style.STARS || this == BLACK
     val id get() = "preset:" + name.lowercase()
     companion object { fun of(id: String) = entries.firstOrNull { it.id == id } }
 }
@@ -146,7 +147,7 @@ fun WallpaperView(id: String, modifier: Modifier = Modifier, version: Int = 0, s
         val shader = remember { if (Build.VERSION.SDK_INT >= 33) DepthShader() else null }
         Box(modifier.fillMaxSize()) {
             val i = img
-            if (i == null) PresetView(Preset.FROST, dark, scroll, tilt, depth)
+            if (i == null) PresetView(Preset.SILK, dark, scroll, tilt, depth)
             else Image(i, null, Modifier.fillMaxSize().graphicsLayer {
                 val s = scroll() - 0.5f; val t = tilt()
                 scaleX = 1.12f; scaleY = 1.12f
@@ -157,7 +158,7 @@ fun WallpaperView(id: String, modifier: Modifier = Modifier, version: Int = 0, s
                 renderEffect = if (lens && Build.VERSION.SDK_INT >= 33) shader!!.effect(size, Offset(-s * 0.06f + t.x * 0.03f, t.y * 0.025f)) else null
             }, contentScale = ContentScale.Crop)
         }
-    } else if (id != "system") PresetView(preset ?: Preset.FROST, dark, scroll, tilt, depth, modifier)
+    } else if (id != "system") PresetView(preset ?: Preset.SILK, dark, scroll, tilt, depth, modifier)
 }
 
 internal const val DEPTH_SHADER = """
@@ -185,24 +186,22 @@ private class DepthShader {
 @Composable
 private fun PresetView(p: Preset, dark: Boolean, scroll: () -> Float, tilt: () -> Offset, depth: Boolean, modifier: Modifier = Modifier) {
     val c = if (dark) p.dark else p.light
-    // Frost follows Material You when dynamic colour is on.
-    val ux = LocalUx.current
-    val colors = if (p == Preset.FROST && ux.skyTop != (if (dark) DarkUx else LightUx).skyTop) listOf(ux.skyTop, ux.skyMid, ux.skyBottom) else c
     Canvas(modifier.fillMaxSize()) {
-        drawRect(Brush.verticalGradient(colors))
+        drawRect(Brush.verticalGradient(c))
         val s = scroll() - 0.5f; val t = tilt()
         fun layer(z: Float) = if (depth) Offset((-s * 0.16f + t.x * 0.05f) * z * size.width, t.y * 0.03f * z * size.height) else Offset(-s * 0.08f * size.width + t.x * 0.03f * size.width, 0f)
         when (p.style) {
             Preset.Style.NONE -> Unit
-            Preset.Style.MIST -> {
-                orb(Offset(0.12f, 0.70f), 0.75f, colors.last().copy(alpha = if (dark) 0.35f else 0.30f), layer(0.5f))
-                orb(Offset(0.95f, 0.18f), 0.62f, Color.White.copy(alpha = if (dark) 0.05f else 0.34f), layer(0.8f))
-                orb(Offset(0.05f, 0.78f), 0.45f, Color(0xFFC9B8E0).copy(alpha = if (dark) 0.10f else 0.30f), layer(1.3f))
+            Preset.Style.SILK -> {
+                val k = if (dark) 0.62f else 1f
+                orb(Offset(0.88f, 0.10f), 0.75f, Color.White.copy(alpha = if (dark) 0.07f else 0.70f), layer(0.3f)); orb(Offset(0.05f, 0.40f), 0.70f, Color(0xFF7FB2FF).copy(alpha = 0.40f * k), layer(0.4f))
+                fold(0.30f, 0.055f, 0.2f, 0.34f, Color(0xFF6FA8FF), Color(0xFFA58BFF), 0.42f * k, layer(0.5f)); fold(0.42f, 0.070f, 1.5f, 0.32f, Color(0xFF9C86FF), Color(0xFFFF9BD2), 0.46f * k, layer(0.8f))
+                fold(0.57f, 0.060f, 2.9f, 0.32f, Color(0xFFFF93C4), Color(0xFFFFB38A), 0.52f * k, layer(1.1f)); fold(0.73f, 0.065f, 4.1f, 0.40f, Color(0xFF7D9BFF), Color(0xFFC08BFF), 0.50f * k, layer(1.5f))
             }
             Preset.Style.ORBS -> {
                 orb(Offset(0.2f, 0.2f), 0.7f, Color.White.copy(alpha = if (dark) 0.06f else 0.6f), layer(0.4f))
-                orb(Offset(0.85f, 0.55f), 0.6f, lerp(colors.last(), Color(0xFF7FA6FF), 0.4f).copy(alpha = 0.5f), layer(0.9f))
-                orb(Offset(0.25f, 0.9f), 0.5f, lerp(colors.first(), Color(0xFFFF9BD0), 0.35f).copy(alpha = 0.45f), layer(1.5f))
+                orb(Offset(0.85f, 0.55f), 0.6f, lerp(c.last(), Color(0xFF7FA6FF), 0.4f).copy(alpha = 0.5f), layer(0.9f))
+                orb(Offset(0.25f, 0.9f), 0.5f, lerp(c.first(), Color(0xFFFF9BD0), 0.35f).copy(alpha = 0.45f), layer(1.5f))
             }
             Preset.Style.RIBBONS -> {
                 val glow = if (dark) 0.55f else 0.75f
@@ -218,7 +217,7 @@ private fun PresetView(p: Preset, dark: Boolean, scroll: () -> Float, tilt: () -
             }
             Preset.Style.HILLS -> {
                 orb(Offset(0.72f, 0.26f), 0.22f, Color.White.copy(alpha = if (dark) 0.18f else 0.8f), layer(0.3f))
-                for (i in 0..3) hill(0.56f + i * 0.11f, 0.05f + i * 0.008f, i * 1.7f, lerp(colors[1], lerp(colors.last(), Color.Black, 0.25f), i / 3f), layer(0.6f + i * 0.55f))
+                for (i in 0..3) hill(0.56f + i * 0.11f, 0.05f + i * 0.008f, i * 1.7f, lerp(c[1], lerp(c.last(), Color.Black, 0.25f), i / 3f), layer(0.6f + i * 0.55f))
             }
         }
     }
@@ -228,6 +227,18 @@ private fun DrawScope.orb(c: Offset, r: Float, color: Color, o: Offset) {
     val center = Offset(c.x * size.width, c.y * size.height) + o
     val radius = r * size.width
     drawCircle(Brush.radialGradient(listOf(color, color.copy(alpha = 0f)), center, radius), radius, center)
+}
+
+/** One fold of cloth: colour that fades out below, and a bright line where the light catches its edge. */
+private fun DrawScope.fold(y: Float, amp: Float, phase: Float, thick: Float, from: Color, to: Color, a: Float, o: Offset) {
+    val edge = Path(); val body = Path(); val steps = 96; val left = -0.3f * size.width; val right = 1.3f * size.width
+    fun top(f: Float) = (y + amp * sin(f * PI.toFloat() * 1.5f + phase) + amp * 0.35f * sin(f * PI.toFloat() * 3.1f + phase * 1.7f)) * size.height + o.y
+    for (i in 0..steps) { val f = -0.3f + 1.6f * i / steps; val x = f * size.width + o.x; if (i == 0) { edge.moveTo(x, top(f)); body.moveTo(x, top(f)) } else { edge.lineTo(x, top(f)); body.lineTo(x, top(f)) } }
+    val low = (y + thick) * size.height; body.lineTo(right + o.x, low + size.height * 0.1f); body.lineTo(left + o.x, low + size.height * 0.1f); body.close()
+    val high = (y - amp * 1.35f) * size.height + o.y
+    // Two passes give colour across and a fade down without an extra layer.
+    drawPath(body, Brush.verticalGradient(0f to from.copy(alpha = a), 0.45f to from.copy(alpha = a * 0.35f), 1f to from.copy(alpha = 0f), startY = high, endY = low)); drawPath(body, Brush.radialGradient(listOf(to.copy(alpha = a), to.copy(alpha = 0f)), Offset(size.width * 0.95f, high + size.height * 0.06f), size.width * 0.95f))
+    drawPath(edge, Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0f), Color.White.copy(alpha = a * 1.3f), Color.White.copy(alpha = a * 0.3f), Color.White.copy(alpha = a), Color.White.copy(alpha = 0f)), 0f, size.width), style = androidx.compose.ui.graphics.drawscope.Stroke(1.2.dp.toPx()))
 }
 
 private fun DrawScope.ribbon(y: Float, amp: Float, phase: Float, color: Color, o: Offset) {
