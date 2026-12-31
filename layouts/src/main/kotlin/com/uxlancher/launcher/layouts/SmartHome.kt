@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import com.uxlancher.launcher.ai.DeviceContext
 import com.uxlancher.launcher.ai.Event
 import com.uxlancher.launcher.ai.FlowCard
+import com.uxlancher.launcher.core.FocusState
 import com.uxlancher.launcher.core.LauncherSettings
 import com.uxlancher.launcher.core.Sky
 import com.uxlancher.launcher.core.TaskEntity
@@ -64,19 +66,21 @@ import kotlin.math.sin
 
 data class SmartModel(
     val now: LocalDateTime, val use24h: Boolean, val weather: Weather?, val events: List<Event>, val calendarAllowed: Boolean, val flow: FlowCard?,
-    val device: DeviceContext, val openTasks: Int, val settings: LauncherSettings, val hasLocation: Boolean, val listening: Boolean = false,
+    val device: DeviceContext, val openTasks: Int, val settings: LauncherSettings, val hasLocation: Boolean, val listening: Boolean = false, val focus: FocusState? = null,
 )
 
 interface SmartActions {
     fun clock(); fun weather(); fun event(e: Event); fun directions(place: String); fun connectCalendar()
     fun openCalendar(); fun openTasks(); fun addNew(); fun assistant(); fun voice()
     fun flowNext(c: FlowCard); fun taskDone(t: TaskEntity); fun taskLater(t: TaskEntity); fun taskSkip(t: TaskEntity)
+    fun focus(); fun focusPause(on: Boolean)
 }
 
 /** What the swipeable card area shows, most useful first. Pure, so the order can be tested. */
 sealed interface SmartCard {
     val header: String
     data class Flow(val card: FlowCard) : SmartCard { override val header get() = when (card) { is FlowCard.Greeting -> "Today"; is FlowCard.WeatherStep -> "Weather"; is FlowCard.Agenda -> "Your day"; is FlowCard.Task -> "Next task"; is FlowCard.Evening -> "Evening review" } }
+    data object Focus : SmartCard { override val header get() = "In focus" }
     data class Upcoming(val event: Event) : SmartCard { override val header get() = if (Trips.isTrip(event)) "Incoming trip" else "Upcoming" }
     data class Headphones(val name: String) : SmartCard { override val header get() = "Connected" }
     data class Charging(val percent: Int) : SmartCard { override val header get() = "Charging" }
@@ -101,6 +105,7 @@ object SmartCards {
         next.filter { !it.allDay }.take(3).ifEmpty { next.take(1) }.forEach { add(if (it.start - ms < 2 * 3600_000) 0 else size, SmartCard.Upcoming(it)) }
         if (m.settings.contextCards && !quiet) { m.device.headphones?.let { add(SmartCard.Headphones(it)) }; if (m.device.charging) add(SmartCard.Charging(m.device.battery)) }
         if (none { it is SmartCard.Upcoming || it is SmartCard.Flow }) add(0, if (m.calendarAllowed) SmartCard.Free(m.now.toLocalDate()) else SmartCard.Connect)
+        if (m.focus?.let { it.mode != null || it.timer != null } == true) add(0, SmartCard.Focus)
     }.distinct()
 
     fun inMinutes(start: Long, now: Long): String { val m = ((start - now + 59_999) / 60_000).toInt(); return when { m <= 0 -> "now"; m < 60 -> "in $m min"; m < 24 * 60 -> "in ${m / 60} h" + (m % 60).let { if (it == 0 || m >= 600) "" else " $it min" }; else -> "in ${(m + 720) / 1440} d" } }
@@ -126,7 +131,9 @@ fun SmartHome(m: SmartModel, a: SmartActions, light: Boolean, modifier: Modifier
             if (m.settings.isQuiet(m.now.hour)) Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Glyph(Glyphs.Moon, null, size = 15.dp, tint = soft); Text("Quiet hours until ${formatTime(LocalTime.of(m.settings.quietEnd, 0), m.use24h)}", color = soft, style = MaterialTheme.typography.labelLarge) }
         }
         Column(Modifier.padding(vertical = 14.dp), Arrangement.spacedBy(12.dp)) {
-            val pager = rememberPagerState { cards.size }
+            val pager = rememberPagerState { cards.size }; val started = m.focus?.let { it.session?.startedAt ?: it.timer?.startedAt }
+            // A focus that just started is what matters now.
+            LaunchedEffect(started) { if (started != null) pager.scrollToPage(0) }
             Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Text(cards.getOrNull(pager.currentPage)?.header.orEmpty(), Modifier.semantics { heading() }, color = soft, fontSize = 20.sp, fontWeight = FontWeight.Medium)
                 PageDots(pager, cards.size, light)
@@ -136,7 +143,8 @@ fun SmartHome(m: SmartModel, a: SmartActions, light: Boolean, modifier: Modifier
             Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 RingChip(if (m.openTasks > 0) "Tasks  ${m.openTasks}" else "Tasks", ux.tagPurple, ink, a::openTasks); RingChip("Calendar", ux.tagBlue, ink, a::openCalendar)
                 Spacer(Modifier.weight(1f))
-                Box(Modifier.heightIn(min = 48.dp).pressable("Add task", onClick = a::addNew), Alignment.Center) { Box(Modifier.width(58.dp).height(38.dp).border(1.5.dp, ink.copy(alpha = 0.5f), CircleShape), Alignment.Center) { Glyph(Glyphs.Plus, "Add task", size = 18.dp, tint = ink) } }
+                Box(Modifier.size(40.dp, 48.dp).pressable("Focus and controls", onClick = a::focus), Alignment.Center) { Box(Modifier.size(38.dp).border(1.5.dp, ink.copy(alpha = 0.5f), CircleShape), Alignment.Center) { Glyph(Glyphs.Focus, "Focus and controls", size = 19.dp, tint = ink) } }
+                Box(Modifier.heightIn(min = 48.dp).pressable("Add task", onClick = a::addNew), Alignment.Center) { Box(Modifier.width(50.dp).height(38.dp).border(1.5.dp, ink.copy(alpha = 0.5f), CircleShape), Alignment.Center) { Glyph(Glyphs.Plus, "Add task", size = 18.dp, tint = ink) } }
             }
             AssistantPill(m.listening, a, Modifier.align(Alignment.CenterHorizontally))
         }
@@ -212,6 +220,7 @@ private fun DrawScope.fall(sky: Sky) {
 
 @Composable
 private fun SmartCardView(c: SmartCard, m: SmartModel, a: SmartActions) = when (c) {
+    SmartCard.Focus -> FocusCard(m.focus ?: FocusState(), a::focus, a::focusPause)
     is SmartCard.Upcoming -> EventCard(c.event, m, a)
     is SmartCard.Headphones -> InfoCard(Glyphs.Headphones, c.name, "Your headphones are connected.") {}
     is SmartCard.Charging -> InfoCard(Glyphs.Bolt, "${c.percent}%", if (c.percent >= 100) "Fully charged." else "Your phone is charging.") {}
@@ -262,7 +271,7 @@ private fun InfoCard(icon: androidx.compose.ui.graphics.vector.ImageVector, titl
 
 @Composable
 private fun FlowView(c: FlowCard, m: SmartModel, a: SmartActions) = when (c) {
-    is FlowCard.Greeting -> InfoCard(Glyphs.Sun, c.text, listOf(count(c.events, "event"), count(c.tasks, "task")).joinToString(" and ") + " today.") { PillButton("Start my day") { a.flowNext(c) } }
+    is FlowCard.Greeting -> InfoCard(Glyphs.Sun, c.text, listOf(count(c.events, "event"), count(c.tasks, "task")).joinToString(" and ").replaceFirstChar(Char::uppercase) + " today.") { PillButton("Start my day") { a.flowNext(c) } }
     is FlowCard.WeatherStep -> c.weather.let { w -> val f = m.settings.fahrenheit
         InfoCard(if (w.sky == Sky.CLEAR) Glyphs.Sun else Glyphs.Info, "${w.sky.label}, ${w.temp(f)}°", "High ${w.temp(f, w.highC)}°, low ${w.temp(f, w.lowC)}°. " + if (w.rainChance >= 40) "Take an umbrella: ${w.rainChance}% chance of rain." else "${w.rainChance}% chance of rain.") { PillButton("Next") { a.flowNext(c) } } }
     is FlowCard.Agenda -> TwoPart(null, "", { Text(count(c.events.size, "event") + " today", fontSize = 23.sp, fontWeight = FontWeight.Medium) }) {
@@ -308,7 +317,7 @@ private fun RingChip(text: String, ring: Color, ink: Color, onClick: () -> Unit)
 
 @Composable
 private fun AssistantPill(listening: Boolean, a: SmartActions, modifier: Modifier) = GlassCard(modifier.height(56.dp), 28.dp, LocalUx.current.glassStrong) {
-    Row(Modifier.fillMaxHeight().pressable("Open assistant", onClick = a::assistant).padding(start = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+    Row(Modifier.fillMaxHeight().pressable("Open assistant", onClick = a::assistant).touchGlow().padding(start = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
         Orb(Modifier.size(34.dp), listening); Text("How can I help?", fontSize = 17.sp, fontWeight = FontWeight.Medium); RoundButton(Glyphs.Mic, "Speak", onClick = a::voice)
     }
 }

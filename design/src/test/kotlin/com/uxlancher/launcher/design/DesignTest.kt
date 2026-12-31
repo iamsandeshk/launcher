@@ -20,7 +20,7 @@ class DesignTest {
 
     @Config(sdk = [35, 36]) @Test fun shaderCompiles() { RuntimeShader(LiquidShader.SOURCE); RuntimeShader(DEPTH_SHADER) }
 
-    @Test fun everyGlyphHasAValidPath() { assertEquals(48, Glyphs.all.size); assertEquals(48, Glyphs.all.map { it.name }.toSet().size) }
+    @Test fun everyGlyphHasAValidPath() { assertEquals(57, Glyphs.all.size); assertEquals(57, Glyphs.all.map { it.name }.toSet().size) }
 
     @Test fun fallbackLevels() {
         val on = GlassConfig()

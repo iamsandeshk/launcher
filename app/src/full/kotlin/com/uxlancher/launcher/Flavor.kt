@@ -30,19 +30,25 @@ object Flavor {
     fun messages(c: Context): MessageSource? = Messages(c)
     /** Returns false when the service is off. */
     fun perform(a: LauncherAction): Boolean = GestureService.current?.run(a) ?: false
+    /** Whether restricted apps can also be closed when they were opened outside the launcher. */
+    fun enforcing() = GestureService.current != null
+    fun watch(on: Boolean) = GestureService.watch(on)
+    fun context(): Context? = GestureService.current
     val access = listOf(
         Access("files", "All files", "Finds any file on shared storage in search. File names are looked up on this phone only.", "Search covers the folders you add.", Glyphs.File, if (Build.VERSION.SDK_INT < 30) Manifest.permission.READ_EXTERNAL_STORAGE else null,
             if (Build.VERSION.SDK_INT >= 30) ({ c -> Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.fromParts("package", c.packageName, null)) }) else null, AllFiles::allowed),
         Access("sms", "Text messages", "Finds text messages in search. Messages are read on this phone, only while you search, and never sent or kept.", "Messages are not searched.", Glyphs.Message, Manifest.permission.READ_SMS),
-        Access("service", "Gesture service", "Android needs an accessibility service before a gesture can open notifications or lock the screen. It cannot read your screen.", "Those gestures do nothing.", Glyphs.Hand, screen = { Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS) }, granted = { GestureService.current != null }),
+        Access("service", "Gestures and limits service", "Android needs an accessibility service before a gesture can open notifications or lock the screen, and before the launcher can close a restricted app that was opened somewhere else. For that it sees which app is in front, only while you use focus modes, limits or locks. It cannot read what is on your screen.", "Those gestures do nothing, and restrictions work only for apps opened from Home.", Glyphs.Hand, screen = { Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS) }, granted = { GestureService.current != null }),
     )
 }
 
 class GestureService : AccessibilityService() {
-    override fun onServiceConnected() { current = this }
+    override fun onServiceConnected() { current = this; listen() }
+    /** Asks for window changes only while a rule needs them. */
+    private fun listen() { serviceInfo = serviceInfo?.apply { eventTypes = if (wanted) AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED else 0 } ?: return }
     override fun onUnbind(intent: Intent?): Boolean { current = null; return super.onUnbind(intent) }
     override fun onDestroy() { current = null; super.onDestroy() }
-    override fun onAccessibilityEvent(e: AccessibilityEvent?) = Unit
+    override fun onAccessibilityEvent(e: AccessibilityEvent?) { if (e?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) graph.enforcer.front(e.packageName?.toString() ?: return, e.className == BlockActivity::class.java.name) }
     override fun onInterrupt() = Unit
 
     fun run(a: LauncherAction): Boolean = when (a) {
@@ -52,7 +58,9 @@ class GestureService : AccessibilityService() {
         LauncherAction.LOCK_SCREEN -> Build.VERSION.SDK_INT >= 28 && performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
         else -> false
     }
-    companion object { @Volatile var current: GestureService? = null; private set }
+    companion object { @Volatile var current: GestureService? = null; private set
+        private var wanted = false
+        fun watch(on: Boolean) { wanted = on; current?.listen() } }
 }
 
 class AllFiles(private val c: Context) : FileSource {

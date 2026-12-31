@@ -29,6 +29,10 @@ object Accesses {
     val contacts = Access("contacts", "Contacts", "Finds people in search and lets the assistant prepare a call or an email by name.", "You can still type numbers and addresses.", Glyphs.Contact, Manifest.permission.READ_CONTACTS)
     val microphone = Access("mic", "Microphone", "Used only while you hold a conversation by voice. It stops when you finish speaking.", "You can type instead.", Glyphs.Mic, Manifest.permission.RECORD_AUDIO)
     val reminders = Access("notify", "Notifications", "Shows a reminder when a task is due.", "Tasks still appear on the Smart page.", Glyphs.Alarm, if (Build.VERSION.SDK_INT >= 33) Manifest.permission.POST_NOTIFICATIONS else null)
+    val usage = Access("usage", "Usage access", "Shows today's screen time and makes daily app limits work. Only app names and times are read, on this phone, and never sent.", "Limits cannot count, but focus, pauses and locks work.", Glyphs.Hourglass, screen = { c -> Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).let { i -> if (Build.VERSION.SDK_INT >= 29) i.setData(Uri.fromParts("package", c.packageName, null)) else i }.let { i -> if (i.resolveActivity(c.packageManager) != null) i else Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS) } }, granted = com.uxlancher.launcher.core.ScreenTime::allowed)
+    val silence = Access("silence", "Do Not Disturb", "Lets a focus silence notifications while it is on, and puts your setting back when it ends.", "A focus runs without silencing your phone.", Glyphs.Moon, screen = { Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS) }, granted = { c -> c.getSystemService(android.app.NotificationManager::class.java).isNotificationPolicyAccessGranted })
+    /** Asked for only when a focus or a limit needs them. */
+    val focus = listOf(usage, silence)
     val basic = listOf(calendar, location, dots, contacts, microphone, reminders)
 }
 

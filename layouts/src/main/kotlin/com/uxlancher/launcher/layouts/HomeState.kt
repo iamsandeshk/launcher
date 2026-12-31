@@ -22,6 +22,8 @@ data class DragPayload(val item: ItemEntity, val app: AppInfo?, val fromDrawer: 
 data class HomeModel(
     val settings: LauncherSettings, val layout: HomeLayout, val apps: Map<String, AppInfo>, val labels: Map<String, String> = emptyMap(),
     val dots: Map<Pair<String, Long>, Int> = emptyMap(), val hidden: Set<String> = emptySet(), val usage: Map<String, Int> = emptyMap(),
+    /** The name of the focus that keeps the layout locked, if one does, and whose pages these are ("" for the usual ones). */
+    val lockedBy: String? = null, val space: String = "",
 ) {
     val visible: List<AppInfo> by lazy { apps.values.filter { it.key.toString() !in hidden }.sortedBy { label(it).lowercase() } }
     fun app(i: ItemEntity) = i.app?.let(apps::get)

@@ -18,6 +18,9 @@ sealed interface AssistantAction {
     data class OpenApp(val name: String) : AssistantAction { override val needsTap get() = false }
     data class Search(val query: String, val web: Boolean = false) : AssistantAction { override val needsTap get() = false }
     data class ToggleLayout(val layout: DrawerLayout) : AssistantAction { override val needsTap get() = false }
+    /** [mode] may be empty for a plain timer. Ending one opens the panel, where its lock applies. */
+    data class Focus(val mode: String, val minutes: Int? = null, val stop: Boolean = false) : AssistantAction { override val needsTap get() = false }
+    data class Note(val text: String) : AssistantAction
     data class Call(val who: String) : AssistantAction
     data class Email(val to: String, val subject: String = "", val body: String = "") : AssistantAction
     data class Maps(val place: String, val directions: Boolean = false) : AssistantAction
@@ -43,6 +46,8 @@ object Tools {
         Tool("calendar_event", "Create a calendar event", listOf(Param("title", "Title"), Param("start", WHEN), Param("minutes", "Length in minutes", Param.Type.INTEGER, false), Param("location", "Place", required = false))),
         Tool("reminder", "Remind the user of something", listOf(Param("title", "What to remember"), Param("at", WHEN, required = false))),
         Tool("toggle_layout", "Change how the app drawer looks", listOf(Param("layout", "Layout name", values = DrawerLayout.entries.map { it.name }))),
+        Tool("focus", "Start or end a focus mode or a focus timer", listOf(Param("mode", "Mode name such as Work, Study or Sleep; empty for a timer", required = false), Param("minutes", "Length in minutes", Param.Type.INTEGER, false), Param("stop", "True to end it", Param.Type.BOOLEAN, false))),
+        Tool("note", "Add a line to the user's quick note", listOf(Param("text", "The note"))),
         Tool("search", "Search the phone or the web", listOf(Param("query", "Search text"), Param("web", "True to search the web", Param.Type.BOOLEAN, false))),
     )
 
@@ -63,6 +68,8 @@ object Tools {
             "calendar_event" -> { val t = req("title"); val s = at("start"); if (t == null || s == null) null else AssistantAction.CalendarEvent(t, s, (int("minutes") ?: 60).coerceIn(5, 1440), str("location")) }
             "reminder" -> req("title")?.let { t -> if (str("at").isEmpty()) AssistantAction.Reminder(t, null) else at("at")?.let { AssistantAction.Reminder(t, it) } }
             "toggle_layout" -> req("layout")?.let { l -> DrawerLayout.entries.firstOrNull { it.name.equals(l, true) || it.title.equals(l, true) } }?.let { AssistantAction.ToggleLayout(it) }
+            "focus" -> { val m = int("minutes"); if (m != null && m !in 1..1440) null else AssistantAction.Focus(str("mode", 40), m, bool("stop")) }
+            "note" -> req("text")?.let { AssistantAction.Note(str("text", 1000)) }
             "search" -> req("query")?.let { AssistantAction.Search(it, bool("web")) }
             else -> null
         }

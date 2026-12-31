@@ -1,4 +1,4 @@
 <resources>
-    <string name="service_name">UX Launcher gestures</string>
-    <string name="service_text">Lets your gestures open notifications, quick settings and recent apps, and lock the screen. It cannot read your screen.</string>
+    <string name="service_name">UX Launcher gestures and limits</string>
+    <string name="service_text">Lets your gestures open notifications, quick settings and recent apps, and lock the screen. While you use focus modes, app limits or app locks, it also sees which app is in front, so that it can close the ones you restricted. It cannot read what is on your screen, and nothing leaves your phone.</string>
 </resources>

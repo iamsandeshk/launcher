@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -52,25 +53,34 @@ enum class Preset(val title: String, val light: List<Color>, val dark: List<Colo
     DUNES("Dunes", listOf(Color(0xFFF7E9DD), Color(0xFFEBC9B2), Color(0xFFC98F78)), listOf(Color(0xFF2A1E22), Color(0xFF3B2630), Color(0xFF53303A)), Style.HILLS),
     TIDE("Tide", listOf(Color(0xFFE3F4EF), Color(0xFFA9D8D3), Color(0xFF5E9FAE)), listOf(Color(0xFF0B1D22), Color(0xFF10303A), Color(0xFF174755)), Style.HILLS),
     BLOOM("Bloom", listOf(Color(0xFFFBE6F0), Color(0xFFE6D3F7), Color(0xFFC3CBF6)), listOf(Color(0xFF26162A), Color(0xFF231B3D), Color(0xFF192549)), Style.ORBS),
+    AURORA("Aurora", listOf(Color(0xFFE2F6F0), Color(0xFFD5E3FA), Color(0xFFE6D8F8)), listOf(Color(0xFF07161D), Color(0xFF0B1B2C), Color(0xFF1B1636)), Style.RIBBONS),
+    LAGOON("Liquid", listOf(Color(0xFFCFE3FF), Color(0xFFB9CBF8), Color(0xFFD9C2F2)), listOf(Color(0xFF0B1230), Color(0xFF121A42), Color(0xFF24174A)), Style.DROPS),
+    MIDNIGHT("Midnight", listOf(Color(0xFF2A3150), Color(0xFF1B2140), Color(0xFF10142B)), listOf(Color(0xFF070A16), Color(0xFF090D1E), Color(0xFF0C1026)), Style.STARS),
     PLAIN("Paper", listOf(Color(0xFFFFFFFF), Color(0xFFF4F5F8)), listOf(Color(0xFF0C0D11), Color(0xFF14161C)), Style.NONE);
 
-    enum class Style { MIST, ORBS, HILLS, NONE }
+    enum class Style { MIST, ORBS, HILLS, RIBBONS, DROPS, STARS, NONE }
+    /** Dark in both themes, so text on it is always white. */
+    val night get() = style == Style.STARS
     val id get() = "preset:" + name.lowercase()
     companion object { fun of(id: String) = entries.firstOrNull { it.id == id } }
 }
 
 object WallpaperFiles {
-    private fun file(c: Context) = File(c.filesDir, "wallpaper.webp")
-    fun load(c: Context): ImageBitmap? = runCatching { ImageDecoder28.decodeFile(file(c)) }.getOrNull()
+    /** "photo" is the usual picture; "photo:work" belongs to one focus mode. */
+    private fun file(c: Context, id: String) = File(c.filesDir, id.removePrefix("photo").filter { it.isLetterOrDigit() }.let { if (it.isEmpty()) "wallpaper.webp" else "wallpaper-$it.webp" })
+    fun isPhoto(id: String) = id == "photo" || id.startsWith("photo:")
+    fun exists(c: Context, id: String = "photo") = file(c, id).exists()
+    fun delete(c: Context, id: String) { file(c, id).delete() }
+    fun load(c: Context, id: String = "photo"): ImageBitmap? = runCatching { ImageDecoder28.decodeFile(file(c, id)) }.getOrNull()
 
     /** Copies the picked photo in at no more than about 1.3 screens, so a 100 MP picture costs no more than a small one. */
-    suspend fun import(c: Context, uri: Uri): Boolean = withContext(Dispatchers.IO) {
+    suspend fun import(c: Context, uri: Uri, id: String = "photo"): Boolean = withContext(Dispatchers.IO) {
         val m = c.resources.displayMetrics
         val limit = (max(m.widthPixels, m.heightPixels) * 1.3f).toInt()
         val bmp = try { ImageDecoder28.decode(c, uri, limit) } catch (e: IOException) { null } catch (e: SecurityException) { null } ?: return@withContext false
         val tmp = File(c.filesDir, "wallpaper.tmp")
         val ok = runCatching { tmp.outputStream().use { @Suppress("DEPRECATION") bmp.compress(Bitmap.CompressFormat.WEBP, 92, it) } }.getOrDefault(false)
-        ok && tmp.renameTo(file(c))
+        ok && tmp.renameTo(file(c, id))
     }
 }
 
@@ -130,9 +140,9 @@ fun rememberTilt(active: Boolean): State<Offset> {
 fun WallpaperView(id: String, modifier: Modifier = Modifier, version: Int = 0, scroll: () -> Float = { 0.5f }, tilt: () -> Offset = { Offset.Zero }, depth: Boolean = true) {
     val dark = LocalUx.current.dark
     val preset = Preset.of(id)
-    if (id == "photo") {
+    if (WallpaperFiles.isPhoto(id)) {
         val ctx = LocalContext.current
-        val img by produceState<ImageBitmap?>(null, version) { value = withContext(Dispatchers.IO) { WallpaperFiles.load(ctx) } }
+        val img by produceState<ImageBitmap?>(null, version, id) { value = withContext(Dispatchers.IO) { WallpaperFiles.load(ctx, id) } }
         val shader = remember { if (Build.VERSION.SDK_INT >= 33) DepthShader() else null }
         Box(modifier.fillMaxSize()) {
             val i = img
@@ -194,6 +204,18 @@ private fun PresetView(p: Preset, dark: Boolean, scroll: () -> Float, tilt: () -
                 orb(Offset(0.85f, 0.55f), 0.6f, lerp(colors.last(), Color(0xFF7FA6FF), 0.4f).copy(alpha = 0.5f), layer(0.9f))
                 orb(Offset(0.25f, 0.9f), 0.5f, lerp(colors.first(), Color(0xFFFF9BD0), 0.35f).copy(alpha = 0.45f), layer(1.5f))
             }
+            Preset.Style.RIBBONS -> {
+                val glow = if (dark) 0.55f else 0.75f
+                ribbon(0.24f, 0.10f, 0.4f, Color(0xFF5FE0B8).copy(alpha = 0.34f * glow), layer(0.5f)); ribbon(0.36f, 0.12f, 1.9f, Color(0xFF5BB8F5).copy(alpha = 0.40f * glow), layer(0.9f)); ribbon(0.52f, 0.09f, 3.1f, Color(0xFFB48BF2).copy(alpha = 0.42f * glow), layer(1.4f))
+            }
+            Preset.Style.DROPS -> {
+                drop(Offset(0.80f, 0.16f), 0.30f, Color(0xFF7FA8FF), layer(0.5f)); drop(Offset(0.12f, 0.36f), 0.22f, Color(0xFFF3A6D8), layer(0.8f)); drop(Offset(0.72f, 0.58f), 0.38f, Color(0xFF9B8CFA), layer(1.1f)); drop(Offset(0.22f, 0.86f), 0.30f, Color(0xFF6FD6E8), layer(1.6f))
+            }
+            Preset.Style.STARS -> {
+                orb(Offset(0.8f, 0.2f), 0.7f, Color(0xFF6F7FD8).copy(alpha = 0.22f), layer(0.4f)); orb(Offset(0.1f, 0.9f), 0.8f, Color(0xFF7A4FB0).copy(alpha = 0.16f), layer(0.7f))
+                // Fixed positions from a small pattern: no flicker, nothing to store.
+                for (i in 0 until 70) { val z = 0.4f + (i % 5) * 0.25f; drawCircle(Color.White.copy(alpha = 0.18f + (i * 37 % 50) / 100f), (0.7f + (i % 4) * 0.4f).dp.toPx(), Offset((i * 0.75488f) % 1f * size.width, (i * 0.56984f + 0.013f * (i % 7)) % 1f * size.height) + layer(z)) }
+            }
             Preset.Style.HILLS -> {
                 orb(Offset(0.72f, 0.26f), 0.22f, Color.White.copy(alpha = if (dark) 0.18f else 0.8f), layer(0.3f))
                 for (i in 0..3) hill(0.56f + i * 0.11f, 0.05f + i * 0.008f, i * 1.7f, lerp(colors[1], lerp(colors.last(), Color.Black, 0.25f), i / 3f), layer(0.6f + i * 0.55f))
@@ -208,9 +230,25 @@ private fun DrawScope.orb(c: Offset, r: Float, color: Color, o: Offset) {
     drawCircle(Brush.radialGradient(listOf(color, color.copy(alpha = 0f)), center, radius), radius, center)
 }
 
+private fun DrawScope.ribbon(y: Float, amp: Float, phase: Float, color: Color, o: Offset) {
+    val path = Path(); val steps = 96; val thick = 0.26f
+    fun top(f: Float) = (y + amp * sin(f * PI.toFloat() * 1.8f + phase)) * size.height + o.y
+    for (i in 0..steps) { val f = -0.3f + 1.6f * i / steps; if (i == 0) path.moveTo(f * size.width + o.x, top(f)) else path.lineTo(f * size.width + o.x, top(f)) }
+    for (i in steps downTo 0) { val f = -0.3f + 1.6f * i / steps; path.lineTo(f * size.width + o.x, top(f) + thick * size.height * (0.8f + 0.2f * sin(f * 5f + phase))) }
+    path.close(); drawPath(path, Brush.verticalGradient(listOf(color, color.copy(alpha = 0f)), (y - amp) * size.height, (y + amp + thick) * size.height))
+}
+
+/** A drop of glass: a shaded ball with a bright edge at the top left. */
+private fun DrawScope.drop(c: Offset, r: Float, color: Color, o: Offset) {
+    val center = Offset(c.x * size.width, c.y * size.height) + o; val radius = r * size.width
+    drawCircle(Brush.radialGradient(listOf(color.copy(alpha = 0.18f), color.copy(alpha = 0.55f)), center - Offset(radius, radius) * 0.25f, radius * 1.3f), radius, center)
+    drawCircle(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.75f), Color.Transparent, Color.White.copy(alpha = 0.22f)), center - Offset(radius, radius), center + Offset(radius, radius)), radius, center, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.45f), Color.Transparent), center - Offset(radius, radius) * 0.45f, radius * 0.5f), radius * 0.5f, center - Offset(radius, radius) * 0.45f)
+}
+
 private fun DrawScope.hill(y: Float, amp: Float, phase: Float, color: Color, o: Offset) {
     val path = Path()
-    val steps = 24
+    val steps = 96
     path.moveTo(-size.width * 0.3f, size.height * 1.2f)
     for (i in 0..steps) {
         val f = -0.3f + 1.6f * i / steps

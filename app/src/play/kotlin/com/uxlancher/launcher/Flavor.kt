@@ -12,5 +12,9 @@ object Flavor {
     fun files(@Suppress("UNUSED_PARAMETER") c: Context): FileSource? = null
     fun messages(@Suppress("UNUSED_PARAMETER") c: Context): MessageSource? = null
     fun perform(@Suppress("UNUSED_PARAMETER") a: LauncherAction): Boolean = false
+    /** Without the service, only what is opened from Home can be held back. */
+    fun enforcing() = false
+    fun watch(@Suppress("UNUSED_PARAMETER") on: Boolean) = Unit
+    fun context(): Context? = null
     val access = emptyList<Access>()
 }

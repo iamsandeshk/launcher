@@ -38,6 +38,8 @@ class AiTest {
             "schedule lunch with Sam friday at 1pm" to CalendarEvent("Lunch with Sam", d(1, 13, 0, 1, 2027)), "create a meeting design review tomorrow at 10:30 for 45 minutes" to CalendarEvent("Design review", d(31, 10, 30), 45), "create an event dinner tonight at 8 at Luigi's" to CalendarEvent("Dinner", d(30, 20), 60, "Luigi's"),
             "call Mom" to Call("Mom"), "Please call +1 415 555 0100" to Call("+1 415 555 0100"), "email anna@example.com about the trip" to Email("anna@example.com", "the trip"), "directions to the airport" to Maps("the airport", true), "where is the louvre?" to Maps("the louvre"),
             "open the camera app" to OpenApp("camera"), "Launch Spotify" to OpenApp("Spotify"), "switch to bubble cloud" to ToggleLayout(DrawerLayout.BUBBLES), "use the a-z list" to ToggleLayout(DrawerLayout.A_Z), "google best ramen" to Search("best ramen", true), "find my notes" to Search("my notes"),
+            "start work focus" to Focus("work"), "Start a 25 minute focus" to Focus("", 25), "focus for 1 hour" to Focus("", 60), "start study focus for 50 minutes" to Focus("study", 50), "turn on sleep focus" to Focus("sleep"), "focus" to Focus(""), "stop focus" to Focus("", stop = true), "end my work focus" to Focus("", stop = true),
+            "note that the code is on the door" to Note("The code is on the door"), "ford focus" to null, "search for ford focus" to Search("ford focus"),
             "how are you" to null, "" to null, "set a timer for banana" to null)
         for ((q, a) in cases) assertEquals(q, a, p(q))
     }
@@ -55,10 +57,10 @@ class AiTest {
         assertNull(a("uninstall_app", "name" to "x")); assertNull(a("call", "who" to "  ")); assertEquals(ToggleLayout(DrawerLayout.PAGED), a("toggle_layout", "layout" to "paged")); assertNull(a("toggle_layout", "layout" to "nope"))
     }
     @Test fun everyRiskyActionNeedsATap() {
-        val free = setOf("OpenApp", "Search", "ToggleLayout")
-        listOf(OpenApp("a"), Search("a"), ToggleLayout(DrawerLayout.A_Z), Call("a"), Email("a"), Maps("a"), Timer(1), Alarm(LocalTime.NOON), CalendarEvent("a", now), Reminder("a", null)).forEach { assertEquals(it.toString(), it::class.simpleName !in free, it.needsTap) }
+        val free = setOf("OpenApp", "Search", "ToggleLayout", "Focus")
+        listOf(OpenApp("a"), Search("a"), ToggleLayout(DrawerLayout.A_Z), Call("a"), Email("a"), Maps("a"), Timer(1), Alarm(LocalTime.NOON), CalendarEvent("a", now), Reminder("a", null), Focus("a"), Note("a")).forEach { assertEquals(it.toString(), it::class.simpleName !in free, it.needsTap) }
         // There is no tool that sends a message, deletes or uninstalls, so a model cannot even ask for it.
-        assertEquals(setOf("open_app", "call", "email", "maps", "timer", "alarm", "calendar_event", "reminder", "toggle_layout", "search"), Tools.all.map { it.name }.toSet())
+        assertEquals(setOf("open_app", "call", "email", "maps", "timer", "alarm", "calendar_event", "reminder", "toggle_layout", "focus", "note", "search"), Tools.all.map { it.name }.toSet())
     }
     @Test fun schemasAreValidJson() { Tools.all.forEach { assertEquals(it.params.size, Json.parseToJsonElement(Tools.openApi(it)).jsonObject["parameters"]!!.jsonObject["properties"]!!.jsonObject.size) } }
     @Test fun jsonCalls() {

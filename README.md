@@ -1,6 +1,6 @@
 # UX Launcher
 
-An Android Home app in Kotlin and Jetpack Compose: a frosted smart page, a floating bubble drawer, Liquid Glass, widgets, icon packs, search and an on-device assistant.
+An Android Home app in Kotlin and Jetpack Compose: a frosted smart page, a floating bubble drawer, Liquid Glass, widgets, icon packs, focus modes, app limits, search and an on-device assistant.
 
 Package `com.uxlancher.launcher` · Android 8.0 (API 26) or newer · `arm64-v8a` and `x86_64`
 
@@ -12,10 +12,22 @@ Package `com.uxlancher.launcher` · Android 8.0 (API 26) or newer · `arm64-v8a`
 
 | Flavor | For | Extra |
 | --- | --- | --- |
-| `full` | Sideloading | SMS search, all-files search, and notification shade, recents and lock-screen gestures |
+| `full` | Sideloading | SMS search, all-files search, notification shade, recents and lock-screen gestures, and closing restricted apps that were opened outside the launcher |
 | `play` | Google Play | None of those permissions. File search covers folders you pick |
 
 Both use the same package name, so only one can be installed at a time.
+
+## Focus
+
+Open the panel with the round button on the smart page, by spreading two fingers on Home, from the Home menu, the quick settings tile, or by telling the assistant "start work focus" or "focus for 25 minutes".
+
+- **Focus modes**: Work, Study, Personal, Reading and Sleep are ready, and you can add your own. Each one has its own wallpaper, apps to show or hide, optional pages and dock of its own, notification silence, length or timer, and schedule.
+- **Locks**: ending a focus early can take one tap, a 30 second wait, a typed sentence, your screen lock, or not be possible before its time is over.
+- **Timer**: rounds and breaks, pause, skip, a goal picked from your tasks, and your last seven days.
+- **App rules**: a daily limit (optionally strict), a pause before opening, or your screen lock.
+- **Panel**: torch, dark theme, media volume, screen time and a quick note.
+
+Long-press a focus tile to edit it. Phone, clock, Settings and keyboards can never be blocked.
 
 ## Build the APK
 
@@ -88,6 +100,16 @@ Things an emulator cannot show. Please try these on a real phone.
 - [ ] Work profile apps show a badge, and can be paused
 - [ ] A third-party icon pack; another icon for one app
 - [ ] Notification dots appear and go away
+
+**Focus**
+- [ ] Start Work: wallpaper, apps and notification silence change. End it: all three go back
+- [ ] Give a focus its own pages, arrange them, end it: your usual pages are untouched
+- [ ] Set a photo as the wallpaper of one focus
+- [ ] The timer's end is heard with the screen off, after a full 25 minutes
+- [ ] A scheduled focus starts and ends by itself, also after a restart
+- [ ] Daily limit: with the service on (`full`), the app closes when its time is up
+- [ ] Screen lock on an app: fingerprint, face and PIN
+- [ ] Try each way of locking a focus; add the quick settings tile
 
 **Search and assistant**
 - [ ] Contacts, files, and (full) messages

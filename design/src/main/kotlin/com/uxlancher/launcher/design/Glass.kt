@@ -44,7 +44,9 @@ class Backdrop internal constructor(internal val layer: GraphicsLayer) {
     internal var ready by mutableStateOf(false)
 }
 
-data class GlassConfig(val enabled: Boolean = true, val blur: Float = 18f, val refraction: Float = 0.6f)
+data class GlassConfig(val enabled: Boolean = true, val blur: Float = 18f, val refraction: Float = 0.6f, /** 0 is clear, 0.5 as designed, 1 milky. */ val milk: Float = 0.5f) {
+    fun tint(c: Color) = c.copy(alpha = (c.alpha * if (milk < 0.5f) 0.35f + milk * 1.3f else 0.4f + milk * 1.2f).coerceIn(0f, 0.92f))
+}
 
 val LocalBackdrop = compositionLocalOf<Backdrop?> { null }
 val LocalGlass = compositionLocalOf { GlassConfig() }
@@ -82,7 +84,7 @@ fun Modifier.liquidGlass(radius: Dp, tint: Color = LocalUx.current.glassTint, ed
     val rim = Brush.linearGradient(listOf(edge, edge.copy(alpha = edge.alpha * 0.12f), edge.copy(alpha = edge.alpha * 0.45f)))
     val dark = LocalUx.current.dark
     if (level == GlassLevel.TINT || backdrop == null) {
-        val solid = if (config.enabled) tint.copy(alpha = (tint.alpha + 0.22f).coerceAtMost(0.94f)) else tint.copy(alpha = 0.94f)
+        val solid = if (config.enabled) tint.copy(alpha = (config.tint(tint).alpha + 0.22f).coerceAtMost(0.94f)) else tint.copy(alpha = 0.94f)
         return this.clip(shape).background(Brush.verticalGradient(listOf(solid.copy(alpha = (solid.alpha + 0.06f).coerceAtMost(1f)), solid))).border(0.75.dp, rim, shape)
     }
     val layer = rememberGraphicsLayer()
@@ -107,7 +109,7 @@ fun Modifier.liquidGlass(radius: Dp, tint: Color = LocalUx.current.glassTint, ed
                 layer.renderEffect = effects.get(level, size, radiusPx.coerceAtMost(size.minDimension / 2), blurPx, config.refraction, px, dark)
                 drawLayer(layer)
             }
-            drawRect(tint)
+            drawRect(config.tint(tint))
             drawContent()
         }
         .border(0.75.dp, rim, shape)

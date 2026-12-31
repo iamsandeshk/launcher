@@ -30,7 +30,7 @@ import com.uxlancher.launcher.widgets.LocalIcons
 import kotlinx.coroutines.launch
 
 @Composable
-fun Themed(g: Graph, content: @Composable (LauncherSettings) -> Unit) { val s = g.settings.state.collectAsState().value ?: return; UxTheme(s) { CompositionLocalProvider(LocalIcons provides g.icons, LocalIconShape provides s.iconShape) { content(s) } } }
+fun Themed(g: Graph, home: Boolean = false, content: @Composable (LauncherSettings) -> Unit) { val own = g.settings.state.collectAsState().value ?: return; val now by g.home.collectAsState(); val s = if (home) now?.settings ?: own else own; UxTheme(s) { CompositionLocalProvider(LocalIcons provides g.icons, LocalIconShape provides s.iconShape) { content(s) } } }
 
 class SettingsActivity : ComponentActivity() {
     private var route by mutableStateOf("")
@@ -49,7 +49,7 @@ class ShareActivity : ComponentActivity() {
         val text = (intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT) ?: intent.getCharSequenceExtra(Intent.EXTRA_TEXT))?.toString()?.trim()?.take(8000)
         if (text.isNullOrEmpty()) { toast("There is no text to work with."); finish(); return }
         val g = graph
-        val runner = ActionRunner(this, g, { a -> g.apps.launch(a.key, null, null); finish() }, { q -> startActivity(Intent(this, MainActivity::class.java).setAction(MainActivity.SEARCH).putExtra("q", q)); finish() })
+        val runner = ActionRunner(this, g, { a -> g.enforcer.check(a, { g.apps.launch(a.key, null, null); g.enforcer.opened(a); finish() }) { startActivity(BlockActivity.intent(this, a.key.toString(), null)); finish() } }, { q -> startActivity(Intent(this, MainActivity::class.java).setAction(MainActivity.SEARCH).putExtra("q", q)); finish() })
         setContent { Themed(g) { val s = remember { AssistantSession(g, lifecycleScope, runner, text) }; AssistantSheet(s, clipboard = false, startVoice = false) { finish() } } }
     }
 }

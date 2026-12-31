@@ -50,6 +50,7 @@ class SettingsDeps(
     /** Outlives the screen, so leaving a page never cuts off a save. */
     val scope: CoroutineScope,
     val wallpaperChanged: () -> Unit, val addSmartPage: suspend () -> Unit, val afterRestore: suspend () -> Unit,
+    val focus: FocusRepository, val screenTime: ScreenTime, val deleteMode: (String) -> Unit, val canRestrict: (String) -> Boolean, val confirm: (android.app.Activity, () -> Unit) -> Unit,
 ) {
     fun set(f: (LauncherSettings) -> LauncherSettings) { scope.launch { store.update(f) } }
     fun pref(app: String, f: (AppPref) -> AppPref) { scope.launch { appDao.upsert(f(appDao.pref(app) ?: AppPref(app))) } }
@@ -67,6 +68,8 @@ fun SettingsScreen(d: SettingsDeps, start: String, onClose: () -> Unit) {
             r == "look" -> Look(d, s, ::back); r == "wallpaper" -> Wallpapers(d, s, ::back); r == "home" -> Home(d, s, ::back); r == "icons" -> Icons(d, s, ::go, ::back)
             r == "drawer" -> Drawer(d, s, ::go, ::back); r == "gestures" -> Gestures(d, s, ::back); r == "search" -> Search(d, s, ::back); r == "assistant" -> AssistantPage(d, s, ::go, ::back)
             r == "weather" -> WeatherPage(d, s, ::back); r == "permissions" -> Permissions(d, ::back); r == "backup" -> BackupPage(d, ::back); r == "hidden" -> Hidden(d, ::back); r == "iconlist" -> IconList(d, ::go, ::back)
+            r == "focus" -> FocusPage(d, ::go, ::back); r.startsWith("mode:") -> ModePage(d, r.removePrefix("mode:"), ::go, ::back); r.startsWith("modeapps:") -> ModeAppsPage(d, r.removePrefix("modeapps:"), ::back)
+            r == "limits" -> LimitsPage(d, ::go, ::back); r.startsWith("limit:") -> LimitPage(d, r.removePrefix("limit:"), ::back)
             r == "about" -> About(d, ::back); r.startsWith("icon:") -> IconEditor(d, r.removePrefix("icon:"), ::back)
             else -> Root(d, s, ::go, ::back)
         }
@@ -77,6 +80,7 @@ fun SettingsScreen(d: SettingsDeps, start: String, onClose: () -> Unit) {
 private fun Root(d: SettingsDeps, s: LauncherSettings, go: (String) -> Unit, back: () -> Unit) = Page("Launcher settings", back) {
     val n = rememberResumes(); var asked by remember { mutableIntStateOf(0) }; val default = remember(n, asked) { d.apps.isDefaultLauncher() }; val ask = rememberDefaultLauncherAsk { asked++ }
     if (!default) Group { NavRow("Make UX Launcher your Home app", "App shortcuts and the Home button need this.", Glyphs.Hand, onClick = ask) }
+    Group { NavRow("Focus", "Modes, timer and focus time", Glyphs.Focus) { go("focus") }; NavRow("App limits and locks", "Daily time, a pause, screen lock", Glyphs.Hourglass) { go("limits") } }
     Group {
         NavRow("Look and motion", s.theme.title, Glyphs.Sun) { go("look") }; NavRow("Wallpaper", "Backgrounds, photos and depth", Glyphs.Image) { go("wallpaper") }
         NavRow("Home Screen", "${s.columns} × ${s.rows}, ${s.transition.title}", Glyphs.Pages) { go("home") }; NavRow("Icons", "Icon pack, shape, size and labels", Glyphs.Apps) { go("icons") }
@@ -96,7 +100,7 @@ private fun Look(d: SettingsDeps, s: LauncherSettings, back: () -> Unit) = Page(
     }
     Group("Liquid Glass") {
         SwitchRow("Glass effect", when (glassLevel(GlassConfig(s.glass), true)) { GlassLevel.REFRACT -> "Blur, refraction and highlights."; GlassLevel.BLUR -> "This Android version supports blur without refraction."; GlassLevel.TINT -> if (s.glass) "This Android version shows a translucent look." else "Solid surfaces. Uses the least power." }, s.glass) { v -> d.set { it.copy(glass = v) } }
-        if (s.glass) { SliderRow("Blur", s.glassBlur, 0f..40f, 0, { "${it.roundToInt()}" }) { v -> d.set { it.copy(glassBlur = v) } }; SliderRow("Refraction", s.glassRefraction, 0f..1f, 0, { "${(it * 100).roundToInt()}%" }) { v -> d.set { it.copy(glassRefraction = v) } } }
+        if (s.glass) { SliderRow("Blur", s.glassBlur, 0f..40f, 0, { "${it.roundToInt()}" }) { v -> d.set { it.copy(glassBlur = v) } }; SliderRow("Refraction", s.glassRefraction, 0f..1f, 0, { "${(it * 100).roundToInt()}%" }) { v -> d.set { it.copy(glassRefraction = v) } }; SliderRow("Clear to milky", s.glassMilk, 0f..1f, 0, { if (it < 0.34f) "Clear" else if (it < 0.67f) "Balanced" else "Milky" }) { v -> d.set { it.copy(glassMilk = v) } } }
     }
     Group("Motion") { SwitchRow("Reduce motion", "Shorter, simpler animations. Android's own setting also turns this on.", s.reduceMotion) { v -> d.set { it.copy(reduceMotion = v) } } }
 }
@@ -139,7 +143,7 @@ private fun Home(d: SettingsDeps, s: LauncherSettings, back: () -> Unit) = Page(
         if (layout?.pages?.none { it.kind == PageKind.SMART } == true) NavRow("Add Smart page", "Clock, weather, events and the assistant.") { d.scope.launch { d.addSmartPage() } }
     }
 }
-private fun resizeGrid(d: SettingsDeps, cols: Int?, rows: Int?) { d.scope.launch { d.store.update { it.copy(columns = cols ?: it.columns, rows = rows ?: it.rows) }; d.store.current().let { d.layout.repair(it.columns, it.rows) } } }
+private fun resizeGrid(d: SettingsDeps, cols: Int?, rows: Int?) { d.scope.launch { d.store.update { it.copy(columns = cols ?: it.columns, rows = rows ?: it.rows) }; d.afterRestore() } }
 
 @Composable
 private fun Icons(d: SettingsDeps, s: LauncherSettings, go: (String) -> Unit, back: () -> Unit) = Page("Icons", back) {
@@ -155,11 +159,11 @@ private fun Icons(d: SettingsDeps, s: LauncherSettings, go: (String) -> Unit, ba
 }
 
 @Composable
-private fun AppRows(d: SettingsDeps, empty: String = "", row: @Composable (AppInfo, AppPref?) -> Unit) {
+internal fun AppRows(d: SettingsDeps, empty: String = "", first: ((AppInfo) -> Long)? = null, row: @Composable (AppInfo, AppPref?) -> Unit) {
     val all by d.apps.apps.collectAsState(); val prefs by d.appDao.prefs().collectAsState(emptyList()); var q by remember { mutableStateOf("") }; val by = remember(prefs) { prefs.associateBy { it.app } }
     OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), label = { Text("Find an app") }, singleLine = true, shape = RoundedCornerShape(20.dp))
     if (empty.isNotEmpty()) Note(empty)
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = WindowInsets.navigationBars.asPaddingValues()) { items(all.orEmpty().filter { q.isBlank() || it.label.contains(q.trim(), true) || by[it.key.toString()]?.label?.contains(q.trim(), true) == true }, key = { it.key.toString() }) { row(it, by[it.key.toString()]) } }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = WindowInsets.navigationBars.asPaddingValues()) { items(all.orEmpty().let { l -> if (first == null) l else l.sortedBy(first) }.filter { q.isBlank() || it.label.contains(q.trim(), true) || by[it.key.toString()]?.label?.contains(q.trim(), true) == true }, key = { it.key.toString() }) { row(it, by[it.key.toString()]) } }
 }
 
 @Composable private fun Hidden(d: SettingsDeps, back: () -> Unit) = Page("Hidden apps", back, false) {
@@ -282,7 +286,7 @@ private fun WeatherPage(d: SettingsDeps, s: LauncherSettings, back: () -> Unit) 
 private fun Permissions(d: SettingsDeps, back: () -> Unit) = Page("Permissions", back) {
     val ctx = LocalContext.current; val n = rememberResumes(); var k by remember { mutableIntStateOf(0) }; val ask = rememberAsk { k++ }
     Note("Everything here is optional. The launcher works without any of them.")
-    (Accesses.basic + d.extraAccess).filter { it.permission != null || it.screen != null }.forEach { a -> val ok = remember(n, k) { a.granted(ctx) }
+    (Accesses.basic + Accesses.focus + d.extraAccess).filter { it.permission != null || it.screen != null }.forEach { a -> val ok = remember(n, k) { a.granted(ctx) }
         Group { NavRow(a.title, a.why, a.icon, trailing = { Text(if (ok) "On" else "Off", color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }) { if (ok) runCatching { ctx.startActivity(a.screen?.invoke(ctx) ?: Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))) } else ask(a) } } }
 }
 
@@ -294,7 +298,7 @@ private fun BackupPage(d: SettingsDeps, back: () -> Unit) = Page("Backup and res
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) d.scope.launch {
         val r = runCatching { withContext(Dispatchers.IO) { ctx.contentResolver.openInputStream(u)!!.use { s -> val b = s.readNBytesCompat(8_000_000); b.decodeToString() } } }
         r.onSuccess { j -> try { BackupManager.parse(j); pending = j } catch (e: BackupException) { msg = e.message } }.onFailure { msg = "This file could not be read." } } }
-    Note("A backup holds your settings, pages, folders, hidden apps, icon choices and tasks. It is a plain file, so keep it somewhere safe. Your wallpaper photo, AI models and message or contact data are not in it.")
+    Note("A backup holds your settings, pages, folders, hidden apps, icon choices, focus modes, limits, note and tasks. It is a plain file, so keep it somewhere safe. Your wallpaper photo, AI models and message or contact data are not in it.")
     Actions { PillButton("Save backup", icon = Glyphs.Download) { runCatching { save.launch("ux-launcher-${java.time.LocalDate.now()}.json") } }; PillButton("Restore", primary = false) { runCatching { open.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) } } }
     msg?.let { Note(it) }
     pending?.let { j -> AlertDialog({ pending = null }, { TextButton({ pending = null; d.scope.launch { msg = try { d.backup.restore(j); d.afterRestore(); "Restored. Widgets show a button to set them up again." } catch (e: BackupException) { e.message } catch (e: CancellationException) { throw e } catch (e: Exception) { "Nothing was changed, because the backup could not be applied." } } }) { Text("Replace") } }, dismissButton = { TextButton({ pending = null }) { Text("Cancel") } }, title = { Text("Replace your Home Screen?") }, text = { Text("Your current pages, settings and tasks are replaced by the ones in this backup.") }) }

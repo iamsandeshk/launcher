@@ -57,17 +57,20 @@ fun HomeSheet(title: String, onClose: () -> Unit, content: @Composable ColumnSco
 }
 
 @Composable
-fun HomeMenu(locked: Boolean, onWallpaper: () -> Unit, onWidgets: () -> Unit, onPages: () -> Unit, onSettings: () -> Unit, onLock: () -> Unit, onClose: () -> Unit) = HomeSheet("Home menu", onClose) {
+fun HomeMenu(locked: Boolean, lockedBy: String?, onFocus: () -> Unit, onWallpaper: () -> Unit, onWidgets: () -> Unit, onPages: () -> Unit, onSettings: () -> Unit, onLock: () -> Unit, onClose: () -> Unit) = HomeSheet("Home menu", onClose) {
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
         MenuTile(Glyphs.Image, "Wallpaper") { onClose(); onWallpaper() }; MenuTile(Glyphs.Widgets, "Widgets", !locked) { onClose(); onWidgets() }
         MenuTile(Glyphs.Pages, "Pages", !locked) { onClose(); onPages() }; MenuTile(Glyphs.Settings, "Settings") { onClose(); onSettings() }
     }
-    PillButton(if (locked) "Unlock layout" else "Lock layout", Modifier.fillMaxWidth(), Glyphs.Lock, primary = false) { onLock() }
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+        PillButton("Focus", Modifier.weight(1f), Glyphs.Focus) { onClose(); onFocus() }
+        PillButton(if (lockedBy != null) "Locked by $lockedBy" else if (locked) "Unlock layout" else "Lock layout", Modifier.weight(1f), Glyphs.Lock, primary = false, enabled = lockedBy == null) { onLock() }
+    }
 }
 
 @Composable
 private fun MenuTile(icon: ImageVector, text: String, enabled: Boolean = true, onClick: () -> Unit) = Column(Modifier.width(78.dp).pressable(enabled = enabled, onClick = onClick).graphicsLayer { alpha = if (enabled) 1f else 0.4f }, Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-    Box(Modifier.size(60.dp).clip(RoundedCornerShape(22.dp)).background(LocalUx.current.glassTint).border(1.dp, LocalUx.current.glassEdge, RoundedCornerShape(22.dp)), Alignment.Center) { Glyph(icon, null, size = 26.dp) }
+    Box(Modifier.size(60.dp).clip(RoundedCornerShape(22.dp)).background(LocalUx.current.glassTint).border(1.dp, LocalUx.current.glassEdge, RoundedCornerShape(22.dp)), Alignment.Center) { Box(Modifier.fillMaxSize().touchGlow()); Glyph(icon, null, size = 26.dp) }
     Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
 }
 

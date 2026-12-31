@@ -130,6 +130,36 @@ class StorageTest {
         assertEquals(keep, now())
     }
 
+    private fun focus(scope: kotlinx.coroutines.CoroutineScope, now: () -> Long = System::currentTimeMillis) = FocusRepository(ctx, DataStoreFactory.create(FocusSerializer, scope = scope) { java.io.File(tmp.root, "f${System.nanoTime()}.json") }, scope, now)
+
+    @Test fun aFocusHasPagesOfItsOwn() = runTest {
+        val p = seedPage(); repo.add(app("a"), 4, 4, p); val before = now(); val spaces = HomeSpaces(ctx); assertFalse(spaces.exists("work"))
+        val w = spaces.of("work"); w.seed(emptyList(), listOf(AppKey("p.z", "c")), 4, 4); w.add(widget("w", 77), 4, 4)
+        assertEquals(before, now()); assertTrue(spaces.exists("work")); assertEquals(listOf(77), spaces.delete("work")); assertFalse(spaces.exists("work")); assertTrue(spaces.of("work").isEmpty())
+        assertThrows(IllegalArgumentException::class.java) { spaces.of("../launcher") }; spaces.delete("work")
+    }
+
+    @Test fun focusSilencesThePhoneAndPutsItBack() = runTest {
+        val nm = ctx.getSystemService(android.app.NotificationManager::class.java); org.robolectric.Shadows.shadowOf(nm).setNotificationPolicyAccessGranted(true); nm.setInterruptionFilter(1)
+        val f = focus(backgroundScope); f.start("work"); assertEquals(2, nm.currentInterruptionFilter)
+        assertNull("a locked focus is not replaced", f.mode("work") { it.copy(exit = ExitLock.WAIT) }.let { f.start("reading"); f.current().takeIf { it.session?.mode != "work" } })
+        f.stop(); assertEquals(1, nm.currentInterruptionFilter)
+        // The user changed it meanwhile: that stays.
+        f.start("work"); nm.setInterruptionFilter(3); f.stop(); assertEquals(3, nm.currentInterruptionFilter)
+    }
+
+    @Test fun focusIsInTheBackupButNotWhatRuns() = runTest {
+        seedPage(); val store = SettingsStore(DataStoreFactory.create(SettingsSerializer, scope = backgroundScope) { java.io.File(tmp.root, "s2.json") }, backgroundScope)
+        val f = focus(backgroundScope); val spaces = HomeSpaces(ctx); spaces.of("reading").seed(emptyList(), listOf(AppKey("p.z", "c")), 4, 4)
+        f.change { it.copy(note = "hello", rules = mapOf("p.a" to AppRule(30))) }; f.mode("work") { it.copy(name = "Office", wallpaper = it.photo) }; f.start("work")
+        val b = BackupManager(store, repo, db, TaskRepository(ctx, db.tasks()), f, spaces); val json = b.export()
+        f.stop(); f.change { FocusState() }; spaces.of("reading").replaceAll(LayoutSnapshot(listOf(PageEntity(1, 0)), emptyList()), 4, 4); b.restore(json)
+        f.current().let { assertNull(it.session); assertEquals("hello", it.note); assertEquals("Office", it.modes.first().name); assertNull(it.modes.first().wallpaper); assertEquals(30, it.rules["p.a"]!!.minutes) }
+        assertEquals("p.z/c#0", spaces.of("reading").items().single().app); spaces.delete("reading")
+        // A backup from version 1.0 has no focus part and leaves the modes alone.
+        val old = LauncherJson.encodeToString(BackupFile.serializer(), BackupFile.serializer().let { BackupManager.parse(json).copy(focus = null, focusLayouts = emptyMap()) }); b.restore(old); assertEquals("hello", f.current().note)
+    }
+
     @Test fun corruptSettingsFallBack() = runTest {
         val f = java.io.File(tmp.root, "bad.json").apply { writeText("{{{") }
         val ds = DataStoreFactory.create(SettingsSerializer, androidx.datastore.core.handlers.ReplaceFileCorruptionHandler { LauncherSettings(onboarded = true) }, scope = backgroundScope) { f }

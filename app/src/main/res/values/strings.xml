@@ -3,4 +3,5 @@
     <string name="settings_name">UX Launcher settings</string>
     <string name="ask_ux">Ask UX</string>
     <string name="dots_name">UX Launcher notification dots</string>
+    <string name="focus_tile">Focus</string>
 </resources>

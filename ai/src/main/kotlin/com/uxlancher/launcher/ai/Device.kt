@@ -140,7 +140,7 @@ object ActionIntents {
         is AssistantAction.Timer -> Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, a.seconds).putExtra(AlarmClock.EXTRA_MESSAGE, a.label).putExtra(AlarmClock.EXTRA_SKIP_UI, true)
         is AssistantAction.Alarm -> Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, a.time.hour).putExtra(AlarmClock.EXTRA_MINUTES, a.time.minute).putExtra(AlarmClock.EXTRA_MESSAGE, a.label).putExtra(AlarmClock.EXTRA_SKIP_UI, true)
         is AssistantAction.CalendarEvent -> event(a.title, a.start, a.minutes, a.location)
-        is AssistantAction.Reminder, is AssistantAction.Search, is AssistantAction.OpenApp, is AssistantAction.ToggleLayout -> null
+        is AssistantAction.Focus, is AssistantAction.Note, is AssistantAction.Reminder, is AssistantAction.Search, is AssistantAction.OpenApp, is AssistantAction.ToggleLayout -> null
     }
 
     fun lookup(c: Context, name: String, email: Boolean): String? {

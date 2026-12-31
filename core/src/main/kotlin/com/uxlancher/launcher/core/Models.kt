@@ -84,6 +84,7 @@ enum class LauncherAction(val title: String, val fullOnly: Boolean = false) {
     NONE("Do nothing"), APP_DRAWER("Open apps"), SEARCH("Search"), ASSISTANT("Assistant"),
     HOME_MENU("Home menu"), SETTINGS("Launcher settings"), WALLPAPER("Wallpaper"), WIDGETS("Widgets"),
     TOGGLE_DARK("Toggle dark theme"), TOGGLE_LOCK("Lock or unlock layout"), OPEN_APP("Open an app"),
+    FOCUS("Focus and controls"),
     NOTIFICATIONS("Open notifications", true), QUICK_SETTINGS("Open quick settings", true),
     LOCK_SCREEN("Lock the screen", true), RECENTS("Recent apps", true),
 }

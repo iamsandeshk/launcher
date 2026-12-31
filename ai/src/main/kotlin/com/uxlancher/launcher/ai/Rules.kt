@@ -97,6 +97,10 @@ object RuleParser {
     private val layout = rx("(?:switch to|change to|use|show|toggle|turn on)(?: the)? (.+?)(?: (?:layout|view|drawer|mode))?")
     private val web = rx("(?:google|search the web for|web search|look up) (.+?)")
     private val search = rx("(?:search|find|look)(?: for)? (.+?)")
+    private val endFocus = rx("(?:stop|end|finish|turn off|cancel|leave)(?: the| my)? (?:.+ )?focus(?: mode| timer)?")
+    private val focusFor = rx("(?:(start|begin|set) )?(?:a |an |the |my )?(?:(.+?) )?focus(?: mode| timer| session)?(?: for (.+?))?")
+    private val focusOn = rx("(?:turn on|switch to|enter|go into)(?: the| my)? (.+?) focus(?: mode)?(?: for (.+?))?")
+    private val note = rx("(?:note|note down|take a note|make a note|write down)(?: that|:)? (.+?)")
     private val layouts = mapOf("bubble" to DrawerLayout.BUBBLES, "cloud" to DrawerLayout.BUBBLES, "library" to DrawerLayout.APP_LIBRARY, "a-z" to DrawerLayout.A_Z, "alphabet" to DrawerLayout.A_Z, "list" to DrawerLayout.A_Z,
         "paged" to DrawerLayout.PAGED, "pages" to DrawerLayout.PAGED, "vertical" to DrawerLayout.VERTICAL, "grid" to DrawerLayout.VERTICAL, "home screen only" to DrawerLayout.HOME_ONLY, "home only" to DrawerLayout.HOME_ONLY)
 
@@ -111,6 +115,13 @@ object RuleParser {
             // "wake me at 6" means the morning.
             if (f != null && f.hasTime) { val b = Regex("^(?:at )?(\\d{1,2})$").find(spec)?.groupValues?.get(1)?.toInt(); return AssistantAction.Alarm(if (b != null && b in 1..11) LocalTime.of(b, 0) else f.at.toLocalTime(), f.rest.removePrefix("for ").trim()) }
         }
+        if (g(endFocus) != null) return AssistantAction.Focus("", stop = true)
+        (g(focusOn)?.let { listOf("on", it[1], it[2]) } ?: g(focusFor)?.drop(1))?.let { (verb, first, second) ->
+            // "a 25 minute focus": the length may come first. "Ford Focus" has neither a verb nor a length, so it is a search.
+            val len = TimeText.duration(second) ?: TimeText.duration(first); val name = if (TimeText.duration(first) != null) "" else first
+            if (len != null || second.isEmpty() && (verb.isNotEmpty() || first.isEmpty())) return AssistantAction.Focus(name, len?.let { (it / 60).coerceIn(1, 1440) })
+        }
+        g(note)?.let { return AssistantAction.Note(it[1].replaceFirstChar(Char::uppercase)) }
         (g(remind) ?: g(task))?.let { m -> val f = TimeText.find(m[1], now); val title = (f?.rest ?: m[1]).removePrefix("to ").removePrefix("about ").trim(); if (title.isNotEmpty()) return AssistantAction.Reminder(title.replaceFirstChar(Char::uppercase), f?.at) }
         g(event)?.let { m -> TimeText.find(m[1], now)?.let { f ->
             val len = Regex(" for (.+)$").find(f.rest)?.let { d -> TimeText.duration(d.groupValues[1])?.let { it / 60 to f.rest.removeRange(d.range) } }
