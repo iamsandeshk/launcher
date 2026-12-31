@@ -1,6 +1,6 @@
 # UX Launcher
 
-An Android Home app in Kotlin and Jetpack Compose: a frosted smart page, a floating bubble drawer, Liquid Glass, widgets, icon packs, search and an on-device assistant.
+An Android Home app in Kotlin and Jetpack Compose: a frosted smart page, a floating bubble drawer, Liquid Glass, widgets, icon packs, focus modes, app limits, search and an on-device assistant.
 
 Package `com.uxlancher.launcher` · Android 8.0 (API 26) or newer · `arm64-v8a` and `x86_64`
 
@@ -12,10 +12,24 @@ Package `com.uxlancher.launcher` · Android 8.0 (API 26) or newer · `arm64-v8a`
 
 | Flavor | For | Extra |
 | --- | --- | --- |
-| `full` | Sideloading | SMS search, all-files search, and notification shade, recents and lock-screen gestures |
+| `full` | Sideloading | SMS search, all-files search, notification shade, recents and lock-screen gestures, and closing restricted apps that were opened outside the launcher |
 | `play` | Google Play | None of those permissions. File search covers folders you pick |
 
 Both use the same package name, so only one can be installed at a time.
+
+## Focus
+
+The Focus page is page −1: swipe right from your first page. Spreading two fingers on Home, the quick settings tile, the running notification and the assistant ("start work focus") lead there too. Tapping a focus asks for its length first, at most 8 hours, and then starts it.
+
+- **Strict**, the default: only the apps you added stay. All others leave Home, the drawer and search, also during breaks. Opened from anywhere else (Play Store, notification, recent apps) they are closed at once and Home comes back. That last part needs the "Gestures and limits service" and works in `full` only.
+- **Running focus**: a black page with the time as ring, dots, dial or large digits (tap it to change), your tasks, the apps of this focus, Phone and Emergency (fills in 112, you press call).
+- **Exit tokens**: a strict focus can be ended early three times a month, and not otherwise.
+- **Sleep**: 1 to 8 hours. A black screen with the time, a note and Phone, and nothing else. Notes are kept in the launcher only, not in backups, and are on the Focus page afterwards.
+- **Focus modes**: Work, Study, Personal, Reading and Sleep are ready, and you can add your own. Each has its own apps, wallpaper, optional pages and dock, notification silence, length or rounds, and schedule. Switch off "Strict" for one that may be ended with a tap, a 30 second wait, a typed sentence or your screen lock.
+- **App rules**: a daily limit (optionally strict), a pause before opening, or your screen lock.
+- **Controls**: torch, dark theme, media volume, screen time, a quick note and your last seven days.
+
+Long-press a focus tile to edit it. Phone, clock, Android's Settings and keyboards are never closed, so calls, alarms and the way back always work.
 
 ## Build the APK
 
@@ -88,6 +102,18 @@ Things an emulator cannot show. Please try these on a real phone.
 - [ ] Work profile apps show a badge, and can be paused
 - [ ] A third-party icon pack; another icon for one app
 - [ ] Notification dots appear and go away
+
+**Focus**
+- [ ] Turn on the "Gestures and limits service", then start Work: wallpaper, apps and notification silence change. End it: all three go back
+- [ ] During Work, open a hidden app from the Play Store, a notification and recent apps: it closes and Home comes back
+- [ ] Sleep: only the time, a note and Phone. A call rings, an alarm rings, the note is on the Focus page afterwards
+- [ ] Give a focus its own pages, arrange them, end it: your usual pages are untouched
+- [ ] Set a photo as the wallpaper of one focus
+- [ ] The timer's end is heard with the screen off, after a full 25 minutes
+- [ ] A scheduled focus starts and ends by itself, also after a restart
+- [ ] Daily limit: with the service on (`full`), the app closes when its time is up
+- [ ] Screen lock on an app: fingerprint, face and PIN
+- [ ] End a strict focus with an exit token; try each way of locking one that is not strict; add the quick settings tile
 
 **Search and assistant**
 - [ ] Contacts, files, and (full) messages

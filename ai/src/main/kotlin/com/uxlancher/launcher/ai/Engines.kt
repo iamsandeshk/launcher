@@ -270,6 +270,8 @@ class Assistant(private val nano: LlmEngine, private val gemma: LlmEngine, priva
             is AssistantAction.OpenApp -> "Opening ${a.name}"
             is AssistantAction.Search -> if (a.web) "Searching the web for “${a.query}”" else "Searching for “${a.query}”"
             is AssistantAction.ToggleLayout -> "App drawer: ${a.layout.title}"
+            is AssistantAction.Focus -> if (a.stop) "End your focus" else listOfNotNull("Start", a.mode.ifBlank { null }, if (a.mode.isBlank()) "a focus timer" else "focus", a.minutes?.let { "for ${duration(it * 60)}" }).joinToString(" ")
+            is AssistantAction.Note -> "Add “${a.text}” to your note?"
             is AssistantAction.Call -> "Call ${a.who}?"
             is AssistantAction.Email -> "Write an email to ${a.to}?"
             is AssistantAction.Maps -> if (a.directions) "Directions to ${a.place}?" else "Show ${a.place} on the map?"

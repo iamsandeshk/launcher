@@ -20,7 +20,7 @@ class DesignTest {
 
     @Config(sdk = [35, 36]) @Test fun shaderCompiles() { RuntimeShader(LiquidShader.SOURCE); RuntimeShader(DEPTH_SHADER) }
 
-    @Test fun everyGlyphHasAValidPath() { assertEquals(48, Glyphs.all.size); assertEquals(48, Glyphs.all.map { it.name }.toSet().size) }
+    @Test fun everyGlyphHasAValidPath() { assertEquals(60, Glyphs.all.size); assertEquals(60, Glyphs.all.map { it.name }.toSet().size) }
 
     @Test fun fallbackLevels() {
         val on = GlassConfig()
@@ -36,6 +36,13 @@ class DesignTest {
             // Large text (3:1) sits at the bottom of the gradient; small text there always has glass behind it.
             assertTrue(contrast(u.ink, u.skyBottom) >= 4.5f); assertTrue(contrast(u.inkSoft, u.glassStrong.compositeOver(u.skyBottom)) >= 4.5f)
             assertTrue(contrast(u.onPill, u.pill) >= 7f); assertTrue(contrast(u.accent, u.drawer) >= 4.5f); assertTrue(contrast(u.inkFaint, u.drawer) >= 4.5f)
+        }
+    }
+
+    @Test fun frostIsReadableOnAnyPicture() {
+        for (c in listOf(0x000000, 0xFFFFFF, 0xFF0000, 0x00FF00, 0x0000FF, 0x808080)) for (dark in listOf(false, true)) {
+            val back = Frost.luminance(Frost.soften(IntArray(Frost.W * Frost.H) { c or (255 shl 24) }, dark).first()); val ux = if (dark) DarkUx else LightUx
+            for (ink in listOf(ux.ink, ux.inkSoft, ux.accent)) { val l = ink.luminance().toDouble(); val ratio = (maxOf(l, back) + 0.05) / (minOf(l, back) + 0.05); assertTrue("$c $dark $ratio", ratio >= 4.3) }
         }
     }
 }

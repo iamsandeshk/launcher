@@ -2,7 +2,7 @@ package com.uxlancher.launcher.design
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -40,11 +40,11 @@ fun GlassCard(modifier: Modifier = Modifier, radius: Dp = 28.dp, tint: Color = L
 
 /** Springy press feedback shared by every custom button. */
 @Composable
-fun Modifier.pressable(label: String? = null, role: Role = Role.Button, enabled: Boolean = true, onClick: () -> Unit): Modifier {
+fun Modifier.pressable(label: String? = null, role: Role = Role.Button, enabled: Boolean = true, onLongClick: (() -> Unit)? = null, onClick: () -> Unit): Modifier {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val s by animateFloatAsState(if (pressed) 0.94f else 1f, Springs.pick(Springs.bouncy()), label = "press")
-    return this.graphicsLayer { scaleX = s; scaleY = s }.clickable(source, null, enabled, label, role, onClick)
+    return this.graphicsLayer { scaleX = s; scaleY = s }.combinedClickable(source, null, enabled, label, role, onLongClick = onLongClick, onClick = onClick)
 }
 
 /** The black "Book a ride" style button. */

@@ -75,6 +75,8 @@ import com.uxlancher.launcher.design.Glyph
 import com.uxlancher.launcher.design.Glyphs
 import com.uxlancher.launcher.design.LocalReduceMotion
 import com.uxlancher.launcher.design.LocalUx
+import com.uxlancher.launcher.design.frostCard
+import com.uxlancher.launcher.design.frostScreen
 import com.uxlancher.launcher.design.PillButton
 import com.uxlancher.launcher.design.Springs
 import com.uxlancher.launcher.design.pressable
@@ -93,9 +95,9 @@ fun AppDrawer(m: HomeModel, st: HomeState, act: HomeActions, onSearch: () -> Uni
     var workTab by remember { mutableStateOf(false) }
     val hasWork = m.visible.any { it.isWork }
     val apps = if (hasWork) m.visible.filter { it.isWork == workTab } else m.visible
-    Column(modifier.fillMaxSize().background(ux.drawer).statusBarsPadding().navigationBarsPadding()) {
+    Column(modifier.fillMaxSize().frostScreen().statusBarsPadding().navigationBarsPadding()) {
         // A wide search pill, as in the reference.
-        Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth().height(48.dp).pressable("Search", onClick = onSearch).clip(CircleShape).background(ux.drawerField), Alignment.Center) { Glyph(Glyphs.Search, "Search", size = 20.dp, tint = ux.ink) }
+        Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth().height(48.dp).pressable("Search", onClick = onSearch).clip(CircleShape).background(frostCard()), Alignment.Center) { Glyph(Glyphs.Search, "Search", size = 20.dp, tint = ux.ink) }
         if (hasWork) Row(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             Chip("Personal", selected = !workTab) { workTab = false }; Chip("Work", icon = Glyphs.Work, selected = workTab) { workTab = true }
             if (workTab && work != null) Chip(if (work.paused) "Turn on" else "Pause") { work.onPause(!work.paused) }
@@ -116,7 +118,7 @@ fun AppDrawer(m: HomeModel, st: HomeState, act: HomeActions, onSearch: () -> Uni
 
 /** The dock again, on a flat plate. It does not take drops: a drag closes the drawer first. */
 @Composable
-private fun DrawerDock(m: HomeModel, st: HomeState, act: HomeActions) = Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(LocalUx.current.drawerDock).padding(vertical = 10.dp), Arrangement.SpaceEvenly) {
+private fun DrawerDock(m: HomeModel, st: HomeState, act: HomeActions) = Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(frostCard()).padding(vertical = 10.dp), Arrangement.SpaceEvenly) {
     m.layout.dock.forEach { i -> m.app(i)?.let { a -> DrawerIcon(a, m, st, act, Modifier.size(56.dp), 54.dp, false) } }
 }
 
@@ -158,7 +160,7 @@ private fun AzList(apps: List<AppInfo>, m: HomeModel, st: HomeState, act: HomeAc
     Row(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.weight(1f), list, PaddingValues(start = 16.dp, bottom = 24.dp)) {
             groups.forEach { (c, l) ->
-                stickyHeader(key = "h$c", contentType = 1) { Text(c.toString(), Modifier.fillMaxWidth().background(ux.drawer).padding(vertical = 6.dp, horizontal = 6.dp).semantics { heading() }, color = ux.accent, style = MaterialTheme.typography.titleMedium) }
+                stickyHeader(key = "h$c", contentType = 1) { Box(Modifier.padding(vertical = 5.dp)) { Box(Modifier.size(34.dp).clip(CircleShape).background(ux.drawer), Alignment.Center) { Text(c.toString(), Modifier.semantics { heading() }, color = ux.accent, style = MaterialTheme.typography.titleMedium) } } }
                 items(l, { it.key.toString() }, { 0 }) { a ->
                     val n = m.badge(a)
                     Row(Modifier.fillMaxWidth().launcherItem(m.label(a) + if (a.isWork) ", work" else "", n, onTap = { act.launch(a, Rect(it.left, it.top, it.left + it.height, it.bottom)) }, onLong = arm(a, m, st)).heightIn(min = 60.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
@@ -171,7 +173,7 @@ private fun AzList(apps: List<AppInfo>, m: HomeModel, st: HomeState, act: HomeAc
         fun jump(y: Float, h: Int) { if (h <= 0 || index.isEmpty()) return; val e = index[(y / h * index.size).toInt().coerceIn(index.indices)]; if (e.first != active) { active = e.first; scope.launch { list.scrollToItem(e.second) } } }
         Column(Modifier.width(34.dp).fillMaxHeight().padding(vertical = 8.dp).semantics { contentDescription = "Letter index" }.pointerInput(index) { detectVerticalDragGestures({ jump(it.y, size.height) }, { active = null }, { active = null }) { c, _ -> jump(c.position.y, size.height) } }
             .pointerInput(index) { detectTapGestures { jump(it.y, size.height); active = null } }, Arrangement.SpaceEvenly, Alignment.CenterHorizontally) {
-            index.forEach { (c, _) -> Text(c.toString(), color = if (c == active) ux.accent else ux.inkFaint, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelSmall, modifier = Modifier.graphicsLayer { val s = if (c == active) 1.7f else 1f; scaleX = s; scaleY = s }) }
+            index.forEach { (c, _) -> Text(c.toString(), color = if (c == active) ux.accent else ux.inkSoft, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelSmall, modifier = Modifier.graphicsLayer { val s = if (c == active) 1.7f else 1f; scaleX = s; scaleY = s }) }
         }
     }
 }
@@ -197,7 +199,7 @@ private fun AppLibrary(apps: List<AppInfo>, m: HomeModel, st: HomeState, act: Ho
     } else LazyVerticalGrid(GridCells.Adaptive(160.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         items(groups, key = { it.first }) { (title, l) ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(ux.drawerField).padding(12.dp), Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(frostCard()).padding(12.dp), Arrangement.spacedBy(10.dp)) {
                     // Three large icons open apps; the fourth tile opens the category.
                     for (r in 0..1) Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly) {
                         for (c in 0..1) { val n = r * 2 + c

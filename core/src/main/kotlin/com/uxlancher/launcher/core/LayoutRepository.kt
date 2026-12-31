@@ -55,6 +55,9 @@ class LayoutRepository(private val db: LauncherDb, private val snapshotFile: Fil
     }
 
     suspend fun snapshot() = db.withTransaction { LayoutSnapshot(dao.pagesNow(), dao.itemsNow()) }
+    suspend fun items() = dao.itemsNow()
+    suspend fun item(id: Long) = dao.item(id)
+    suspend fun children(id: Long) = dao.inContainer(id)
     suspend fun isEmpty() = dao.pagesNow().isEmpty()
 
     /** Returns true if a snapshot was restored into an empty database. */

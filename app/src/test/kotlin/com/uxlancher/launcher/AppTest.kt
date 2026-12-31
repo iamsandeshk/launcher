@@ -49,8 +49,8 @@ class AppTest {
     @Test fun everySettingsPageOpens() {
         var route by mutableStateOf("root"); val deps = g.settingsDeps()
         rule.setContent { Frame { key(route) { SettingsScreen(deps, route) {} } } }
-        val pages = mapOf("root" to "Launcher settings", "look" to "Look and motion", "wallpaper" to "Wallpaper", "home" to "Home Screen", "icons" to "Icons", "drawer" to "App drawer", "gestures" to "Gestures", "search" to "Search", "assistant" to "Assistant and daily flow", "weather" to "Weather", "permissions" to "Permissions", "backup" to "Backup and restore", "hidden" to "Hidden apps", "iconlist" to "Change one app", "about" to "About and licences")
-        for ((r, title) in pages) { route = r; rule.waitForIdle(); rule.onAllNodesWithText(title).onFirst().assertIsDisplayed(); shot("settings-$r") }
+        val pages = mapOf("root" to "Launcher settings", "look" to "Look and motion", "wallpaper" to "Wallpaper", "home" to "Home Screen", "icons" to "Icons", "drawer" to "App drawer", "gestures" to "Gestures", "search" to "Search", "assistant" to "Assistant and daily flow", "weather" to "Weather", "permissions" to "Permissions", "backup" to "Backup and restore", "hidden" to "Hidden apps", "focus" to "Focus", "mode:study" to "Edit focus", "modeapps:study" to "Choose apps", "limits" to "App limits and locks", "limit:app.none" to "Daily limit", "iconlist" to "Change one app", "about" to "About and licences")
+        for ((r, title) in pages) { route = r; rule.waitForIdle(); rule.onAllNodesWithText(title).onFirst().assertIsDisplayed(); shot("settings-${r.replace(':', '-')}") }
     }
     @Test fun settingsAreSaved() {
         settings("home"); val before = s().layoutLocked

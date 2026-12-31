@@ -57,17 +57,19 @@ fun HomeSheet(title: String, onClose: () -> Unit, content: @Composable ColumnSco
 }
 
 @Composable
-fun HomeMenu(locked: Boolean, onWallpaper: () -> Unit, onWidgets: () -> Unit, onPages: () -> Unit, onSettings: () -> Unit, onLock: () -> Unit, onClose: () -> Unit) = HomeSheet("Home menu", onClose) {
+fun HomeMenu(locked: Boolean, lockedBy: String?, onWallpaper: () -> Unit, onWidgets: () -> Unit, onPages: () -> Unit, onSettings: () -> Unit, onLock: () -> Unit, onClose: () -> Unit) = HomeSheet("Home menu", onClose) {
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
         MenuTile(Glyphs.Image, "Wallpaper") { onClose(); onWallpaper() }; MenuTile(Glyphs.Widgets, "Widgets", !locked) { onClose(); onWidgets() }
         MenuTile(Glyphs.Pages, "Pages", !locked) { onClose(); onPages() }; MenuTile(Glyphs.Settings, "Settings") { onClose(); onSettings() }
     }
-    PillButton(if (locked) "Unlock layout" else "Lock layout", Modifier.fillMaxWidth(), Glyphs.Lock, primary = false) { onLock() }
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+        PillButton(if (lockedBy != null) "Locked by $lockedBy" else if (locked) "Unlock layout" else "Lock layout", Modifier.weight(1f), Glyphs.Lock, primary = false, enabled = lockedBy == null) { onLock() }
+    }
 }
 
 @Composable
 private fun MenuTile(icon: ImageVector, text: String, enabled: Boolean = true, onClick: () -> Unit) = Column(Modifier.width(78.dp).pressable(enabled = enabled, onClick = onClick).graphicsLayer { alpha = if (enabled) 1f else 0.4f }, Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-    Box(Modifier.size(60.dp).clip(RoundedCornerShape(22.dp)).background(LocalUx.current.glassTint).border(1.dp, LocalUx.current.glassEdge, RoundedCornerShape(22.dp)), Alignment.Center) { Glyph(icon, null, size = 26.dp) }
+    Box(Modifier.size(60.dp).clip(RoundedCornerShape(22.dp)).background(LocalUx.current.glassTint).border(1.dp, LocalUx.current.glassEdge, RoundedCornerShape(22.dp)), Alignment.Center) { Box(Modifier.fillMaxSize().touchGlow()); Glyph(icon, null, size = 26.dp) }
     Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
 }
 
@@ -108,7 +110,7 @@ fun WidgetPicker(host: WidgetHost, m: HomeModel, st: HomeState, cell: DpSize, on
             host.providers().groupBy { it.provider.packageName to it.profile }.map { (k, v) -> (m.apps.values.firstOrNull { it.key.pkg == k.first && it.userHandle == k.second }?.let(m::label) ?: runCatching { ctx.packageManager.run { getApplicationLabel(getApplicationInfo(k.first, 0)) }.toString() }.getOrDefault(k.first)) to v }.sortedBy { it.first.lowercase() }
         }
     }
-    Column(Modifier.fillMaxSize().background(ux.drawer).pointerInput(Unit) { detectTapGestures { } }.statusBarsPadding().semantics { paneTitle = "Widgets" }) {
+    Column(Modifier.fillMaxSize().frostScreen().pointerInput(Unit) { detectTapGestures { } }.statusBarsPadding().semantics { paneTitle = "Widgets" }) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) { RoundButton(Glyphs.Back, "Close widgets", onClick = onClose); Text("Widgets", Modifier.weight(1f).semantics { heading() }, color = ux.ink, style = MaterialTheme.typography.titleLarge) }
         SearchField(query, "Search widgets", Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { query = it }
         val g = groups
@@ -130,7 +132,7 @@ private fun WidgetPreview(i: AppWidgetProviderInfo, s: WidgetSpan, st: HomeState
     val img by produceState<ImageBitmap?>(null, i) { value = withContext(Dispatchers.IO) { runCatching { (i.loadPreviewImage(ctx, 0) ?: i.loadIcon(ctx, 0))?.let { d -> val w = d.intrinsicWidth.coerceIn(1, 480); d.toBitmap(w, (w.toFloat() * d.intrinsicHeight.coerceAtLeast(1) / d.intrinsicWidth.coerceAtLeast(1)).toInt().coerceIn(1, 480)).asImageBitmap() } }.getOrNull() } }
     val item = ItemEntity(type = ItemType.WIDGET, container = Container.DESKTOP, w = s.w, h = s.h, title = label, widgetProvider = i.provider.flattenToString())
     Column(Modifier.width(156.dp).launcherItem("$label, ${s.w} by ${s.h}. Tap to add, hold to drag", onTap = { onPick(s) }, onLong = { b, p -> if (p == null) onPick(s) else st.drag.arm(DragPayload(item, null, true), b, p) }), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxWidth().height(124.dp).clip(RoundedCornerShape(20.dp)).background(if (ux.dark) ux.drawerField else Color(0xFFAEB6C8)).padding(10.dp), Alignment.Center) { img?.let { Image(it, null, contentScale = ContentScale.Fit) } }
+        Box(Modifier.fillMaxWidth().height(124.dp).clip(RoundedCornerShape(20.dp)).background(frostCard()).padding(10.dp), Alignment.Center) { img?.let { Image(it, null, contentScale = ContentScale.Fit) } }
         Text(label, Modifier.padding(top = 6.dp), color = ux.ink, style = MaterialTheme.typography.labelLarge, maxLines = 2, textAlign = TextAlign.Center); Text("${s.w} × ${s.h}", color = ux.inkSoft, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium)
     }
 }
@@ -143,5 +145,5 @@ fun SearchField(value: String, hint: String, modifier: Modifier = Modifier, focu
     if (field.text != value) field = androidx.compose.ui.text.input.TextFieldValue(value, androidx.compose.ui.text.TextRange(value.length))
     androidx.compose.foundation.text.BasicTextField(field, { field = it; if (it.text != value) onChange(it.text) }, modifier.fillMaxWidth().then(if (focus != null) Modifier.focusRequester(focus) else Modifier).semantics { contentDescription = hint }, singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(color = ux.ink), cursorBrush = androidx.compose.ui.graphics.SolidColor(ux.accent),
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search), keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onDone() }),
-        decorationBox = { f -> Row(Modifier.height(48.dp).clip(androidx.compose.foundation.shape.CircleShape).background(ux.drawerField).padding(horizontal = 16.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Glyph(Glyphs.Search, null, size = 18.dp, tint = ux.inkSoft); Box(Modifier.weight(1f)) { if (value.isEmpty()) Text(hint, color = ux.inkSoft); f() }; if (value.isNotEmpty()) RoundButton(Glyphs.Close, "Clear", size = 40.dp) { onChange("") } } })
+        decorationBox = { f -> Row(Modifier.height(48.dp).clip(androidx.compose.foundation.shape.CircleShape).background(frostCard()).padding(horizontal = 16.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Glyph(Glyphs.Search, null, size = 18.dp, tint = ux.inkSoft); Box(Modifier.weight(1f)) { if (value.isEmpty()) Text(hint, color = ux.inkSoft); f() }; if (value.isNotEmpty()) RoundButton(Glyphs.Close, "Clear", size = 40.dp) { onChange("") } } })
 }

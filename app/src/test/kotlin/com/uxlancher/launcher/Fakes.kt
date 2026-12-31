@@ -65,6 +65,7 @@ class FakeSmart(val log: MutableList<String> = ArrayList()) : SmartActions {
     override fun clock() { log += "clock" }; override fun weather() { log += "weather" }; override fun event(e: Event) { log += "event" }; override fun directions(place: String) { log += "directions $place" }
     override fun connectCalendar() { log += "calendar" }; override fun openCalendar() { log += "open calendar" }; override fun openTasks() { log += "tasks" }; override fun addNew() { log += "add" }; override fun assistant() { log += "assistant" }; override fun voice() { log += "voice" }
     override fun flowNext(c: FlowCard) { log += "next" }; override fun taskDone(t: TaskEntity) { log += "done" }; override fun taskLater(t: TaskEntity) { log += "later" }; override fun taskSkip(t: TaskEntity) { log += "skip" }
+    override fun focus() { log += "focus" }; override fun focusPause(on: Boolean) { log += "pause $on" }
 }
 
 /** Coloured tiles with a letter, so screenshots do not depend on installed apps. */

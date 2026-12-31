@@ -36,6 +36,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.IntOffset
@@ -80,6 +81,8 @@ class HomeUi {
     var voice by mutableStateOf(false)
     var firstQuestion by mutableStateOf<String?>(null)
     val drawer = Animatable(0f)
+    /** Asks for the Focus page, which is left of the first one. */
+    var toFocus by mutableStateOf(false)
     var settle by mutableStateOf<Long?>(null)
     var resumes by mutableIntStateOf(0)
     var pager: PagerState? = null; var scope: CoroutineScope? = null; var pages: List<PageEntity> = emptyList()
@@ -96,8 +99,9 @@ class HomeUi {
         val busy = layer != Layer.NONE || drawer.targetValue > 0f || st.openFolder != null || st.selecting || st.drag.menuVisible || st.resizing != null
         while (st.back()) Unit
         layer = Layer.NONE; closeDrawer()
-        if (reset && !busy) scope?.launch { pager?.animateScrollToPage(0) }
+        if (reset && !busy) scope?.launch { pager?.animateScrollToPage(HOME) }
     }
+    companion object { /** Where the first page is, after the Focus page. */ const val HOME = 1 }
     fun findIcon(m: HomeModel, app: String): ItemEntity? = findIcon(m) { it.app == app }
     /** Only icons that are on screen now: this page or the dock, including folders there. */
     fun findIcon(m: HomeModel, match: (ItemEntity) -> Boolean): ItemEntity? {
@@ -119,9 +123,9 @@ private fun rememberLightText(s: LauncherSettings, version: Int, dark: Boolean):
     val ctx = LocalContext.current
     val darkPicture by produceState(false, s.wallpaper, version) {
         value = withContext(Dispatchers.IO) { runCatching { when (s.wallpaper) {
-            "photo" -> WallpaperFiles.load(ctx)?.asAndroidBitmap()?.let { b -> val t = android.graphics.Bitmap.createScaledBitmap(if (b.config == android.graphics.Bitmap.Config.HARDWARE) b.copy(android.graphics.Bitmap.Config.ARGB_8888, false) else b, 12, 24, true); var sum = 0f; for (y in 0 until 24) for (x in 0 until 12) sum += Color(t.getPixel(x, y)).luminance(); sum / 288 < 0.36f } ?: false
+            "photo", "photo:${s.wallpaper.substringAfter(':', "")}" -> WallpaperFiles.load(ctx, s.wallpaper)?.asAndroidBitmap()?.let { b -> val t = android.graphics.Bitmap.createScaledBitmap(if (b.config == android.graphics.Bitmap.Config.HARDWARE) b.copy(android.graphics.Bitmap.Config.ARGB_8888, false) else b, 12, 24, true); var sum = 0f; for (y in 0 until 24) for (x in 0 until 12) sum += Color(t.getPixel(x, y)).luminance(); sum / 288 < 0.36f } ?: false
             "system" -> if (Build.VERSION.SDK_INT >= 27) WallpaperManager.getInstance(ctx).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)?.primaryColor?.toArgb()?.let { Color(it).luminance() < 0.36f } ?: true else true
-            else -> false } }.getOrDefault(false) }
+            else -> Preset.of(s.wallpaper)?.night == true } }.getOrDefault(false) }
     }
     return dark || darkPicture
 }
@@ -131,17 +135,22 @@ fun LauncherRoot(g: Graph, ui: HomeUi, act: MainActivity) {
     val m = g.home.collectAsStateWithLifecycle().value ?: return
     if (m.layout.pages.isEmpty()) return
     val s = m.settings; val st = ui.st; val ux = LocalUx.current; val scope = rememberCoroutineScope(); val ctx = LocalContext.current
-    val pager = rememberPagerState(0) { m.layout.pages.size }; val backdrop = rememberBackdrop(); val version by g.wallpaperVersion.collectAsState()
+    val pager = rememberPagerState(HomeUi.HOME) { m.layout.pages.size + HomeUi.HOME }; val backdrop = rememberBackdrop(); val version by g.wallpaperVersion.collectAsState()
     val light = rememberLightText(s, version, ux.dark); val now by rememberMinute(); val owner = LocalLifecycleOwner.current
-    ui.pager = pager; ui.scope = scope; ui.pages = m.layout.pages; ui.spring = Springs.pick(Springs.settle())
-    val page = m.layout.pages.getOrNull(pager.currentPage); val model by rememberUpdatedState(m)
+    val focus by g.focus.state.collectAsStateWithLifecycle()
+    ui.pager = pager; ui.scope = scope; ui.pages = listOf(LeadPage) + m.layout.pages; ui.spring = Springs.pick(Springs.settle())
+    LaunchedEffect(ui.toFocus) { if (ui.toFocus) { ui.layer = Layer.NONE; ui.closeDrawer(); try { pager.animateScrollToPage(0) } finally { ui.toFocus = false } } }
+    val page = ui.pages.getOrNull(pager.currentPage); val model by rememberUpdatedState(m)
     val covered = ui.drawer.value > 0.999f || ui.layer == Layer.SEARCH || ui.layer == Layer.WIDGETS
-    BarColours(act, dark = if (ui.drawer.value > 0.6f || ui.layer == Layer.SEARCH || ui.layer == Layer.WIDGETS) ux.dark else light)
+    val running = focus?.let { it.session != null || it.timer != null } == true; val onFocus = pager.currentPage == 0
+    val away by remember { derivedStateOf { pager.currentPage == 0 && pager.currentPageOffsetFraction == 0f } }; var foot by remember { mutableStateOf(112.dp) }; val density = LocalDensity.current
+    fun near() = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
+    BarColours(act, dark = if (ui.drawer.value > 0.6f || ui.layer == Layer.SEARCH || ui.layer == Layer.WIDGETS) ux.dark else light || onFocus && running)
 
     fun perform(b: GestureBinding) { when (b.action) {
         LauncherAction.NONE -> Unit; LauncherAction.APP_DRAWER -> if (s.drawer == DrawerLayout.HOME_ONLY) ui.openSearch() else ui.openDrawer(); LauncherAction.SEARCH -> ui.openSearch(); LauncherAction.ASSISTANT -> ui.openAssistant(); LauncherAction.HOME_MENU -> ui.layer = Layer.MENU
         LauncherAction.SETTINGS -> act.settings(); LauncherAction.WALLPAPER -> act.settings("wallpaper"); LauncherAction.WIDGETS -> if (s.layoutLocked) ctx.toast("Your layout is locked.") else ui.layer = Layer.WIDGETS
-        LauncherAction.TOGGLE_DARK -> g.scope.launch { g.settings.update { it.copy(theme = if (ux.dark) ThemeMode.LIGHT else ThemeMode.DARK) } }; LauncherAction.TOGGLE_LOCK -> { g.scope.launch { g.settings.update { it.copy(layoutLocked = !s.layoutLocked) } }; ctx.toast(if (s.layoutLocked) "Layout unlocked." else "Layout locked.") }
+        LauncherAction.TOGGLE_DARK -> g.scope.launch { g.settings.update { it.copy(theme = if (ux.dark) ThemeMode.LIGHT else ThemeMode.DARK) } }; LauncherAction.FOCUS -> ui.toFocus = true; LauncherAction.TOGGLE_LOCK -> if (m.lockedBy != null) ctx.toast("${m.lockedBy} keeps the layout locked.") else { g.scope.launch { g.settings.update { it.copy(layoutLocked = !s.layoutLocked) } }; ctx.toast(if (s.layoutLocked) "Layout unlocked." else "Layout locked.") }
         LauncherAction.OPEN_APP -> m.apps[b.app?.toString()]?.let { act.launch(it, Rect.Zero) } ?: ctx.toast("This app is no longer installed.")
         else -> if (!Flavor.perform(b.action)) { ctx.toast("Turn on the gesture service first."); act.settings("permissions") }
     } }
@@ -158,7 +167,7 @@ fun LauncherRoot(g: Graph, ui: HomeUi, act: MainActivity) {
     } }
     DisposableEffect(st) {
         st.drag.listener = object : DragController.Listener<DragPayload> {
-            override fun onDragStart(payload: DragPayload) { st.target = DropTarget.None; if (payload.fromDrawer) { ui.closeDrawer(); if (ui.layer == Layer.WIDGETS) ui.layer = Layer.NONE; if (ui.pageId == null) model.layout.pages.indexOfFirst { it.kind == PageKind.GRID }.takeIf { it >= 0 }?.let { scope.launch { pager.animateScrollToPage(it) } } } }
+            override fun onDragStart(payload: DragPayload) { st.target = DropTarget.None; if (payload.fromDrawer) { ui.closeDrawer(); if (ui.layer == Layer.WIDGETS) ui.layer = Layer.NONE; if (ui.pageId == null) model.layout.pages.indexOfFirst { it.kind == PageKind.GRID }.takeIf { it >= 0 }?.let { scope.launch { pager.animateScrollToPage(it + HomeUi.HOME) } } } }
             override fun onDragMove(payload: DragPayload, at: Offset) { val t = st.resolve(payload, st.drag.center, at, model, ui.pageId); if (t != st.target) st.target = t }
             override fun onDrop(payload: DragPayload, at: Offset) { val t = st.target; st.target = DropTarget.None; act.drop(payload, t, st.selection.toList()) }
             override fun onDragCancel(payload: DragPayload) { st.target = DropTarget.None }
@@ -169,25 +178,41 @@ fun LauncherRoot(g: Graph, ui: HomeUi, act: MainActivity) {
     var resumed by remember { mutableStateOf(false) }
     LaunchedEffect(owner) { owner.repeatOnLifecycle(Lifecycle.State.RESUMED) { resumed = true; try { kotlinx.coroutines.awaitCancellation() } finally { resumed = false } } }
     val tilt = rememberTilt(resumed && !covered && s.wallpaperParallax && s.wallpaper != "system" && !LocalReduceMotion.current)
-    BackHandler { if (st.back()) Unit else if (ui.drawer.targetValue > 0f) ui.closeDrawer() else if (pager.currentPage != 0) scope.launch { pager.animateScrollToPage(0) } }
+    val frost = com.uxlancher.launcher.design.rememberFrost(s.wallpaper, version)
+    BackHandler { if (st.back()) Unit else if (ui.drawer.targetValue > 0f) ui.closeDrawer() else if (pager.currentPage != HomeUi.HOME) scope.launch { pager.animateScrollToPage(HomeUi.HOME) } }
 
-    CompositionLocalProvider(LocalWidgetHost provides g.widgets, LocalGlass provides GlassConfig(s.glass, s.glassBlur, s.glassRefraction), LocalBackdrop provides if (s.wallpaper == "system") null else backdrop) {
+    CompositionLocalProvider(LocalWidgetHost provides g.widgets, LocalGlass provides GlassConfig(s.glass, s.glassBlur, s.glassRefraction, s.glassMilk), LocalBackdrop provides if (s.wallpaper == "system") null else backdrop, com.uxlancher.launcher.design.LocalFrost provides frost) {
         Box(Modifier.fillMaxSize().dragHost(st.drag)) {
             if (s.wallpaper != "system") Box(Modifier.fillMaxSize().backdropSource(backdrop)) {
-                WallpaperView(s.wallpaper, version = version, scroll = { if (m.layout.pages.size < 2) 0.5f else (pager.currentPage + pager.currentPageOffsetFraction) / (m.layout.pages.size - 1) }, tilt = { tilt.value }, depth = s.wallpaperDepth)
-                if (s.wallpaper == "photo" && ux.dark) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
+                // A focus with its own picture fades in instead of jumping.
+                androidx.compose.animation.Crossfade(s.wallpaper, animationSpec = androidx.compose.animation.core.tween(if (LocalReduceMotion.current) 0 else 700), label = "wallpaper") { id -> WallpaperView(id, version = version, scroll = { (pager.currentPage + pager.currentPageOffsetFraction) / m.layout.pages.size }, tilt = { tilt.value }, depth = s.wallpaperDepth) }
+                // The running focus is on black, which comes in with its page.
+                if (running) Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - near() }.background(Color.Black))
+                if (WallpaperFiles.isPhoto(s.wallpaper) && ux.dark) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
             }
             if (!s.onboarded) { val deps = remember { g.settingsDeps() }; Onboarding(deps) { g.scope.launch { g.settings.update { it.copy(onboarded = true) } } }; return@Box }
 
-            Column(Modifier.fillMaxSize().graphicsLayer { height.floatValue = size.height.coerceAtLeast(1f); val p = ui.drawer.value; alpha = 1f - p * 0.9f; val k = 1f - 0.05f * p; scaleX = k; scaleY = k }
+            // Sleep: this screen is all there is. Nothing of Home can be reached until it is over.
+            focus?.let { f -> if (f.sleeping) {
+                LaunchedEffect(Unit) { while (st.back()) Unit; ui.layer = Layer.NONE; ui.closeDrawerNow(); st.drag.cancel(); pager.scrollToPage(0) }
+                BarColours(act, dark = true); BackHandler { }
+                Box(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().navigationBarsPadding()) { OnBlack(g) { RunningFocus(g, act, f, resumed) } }
+                return@Box
+            } }
+
+            Box(Modifier.fillMaxSize().graphicsLayer { height.floatValue = size.height.coerceAtLeast(1f); val p = ui.drawer.value; alpha = 1f - p * 0.9f; val k = 1f - 0.05f * p; scaleX = k; scaleY = k }
                 .homeGestures(Unit, gestures)
                 // A keyboard or switch must not reach what is behind an open sheet.
                 .focusProperties { onEnter = { if (ui.drawer.targetValue > 0f || ui.layer != Layer.NONE) cancelFocusChange() } }.focusGroup().then(if (ui.drawer.targetValue > 0f || covered) Modifier.clearAndSetSemantics { } else Modifier).statusBarsPadding().navigationBarsPadding()) {
-                Workspace(m, st, act, pager, light, { run(model.settings.binding(it)) }, Modifier.weight(1f)) { SmartPage(g, ui, act, m, now, light) }
-                PageDots(pager, m.layout.pages.size, light, Modifier.align(Alignment.CenterHorizontally).padding(vertical = 8.dp))
-                Dock(m, st, act, light, Modifier.padding(horizontal = 14.dp).padding(bottom = 6.dp), frosted = page?.kind == PageKind.SMART)
+                Workspace(m, st, act, pager, light, { run(model.settings.binding(it)) }, Modifier.fillMaxSize(), foot, lead = { FocusPage(g, act, resumed && pager.currentPage == 0) }) { SmartPage(g, ui, act, m, now, light) }
+                // Dots and dock leave with the last ordinary page, so that the Focus page has the whole screen.
+                if (!away) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { foot = with(density) { it.height.toDp() } }.graphicsLayer { val n = near(); alpha = n; translationY = (1f - n) * size.height * 0.5f }) {
+                focus?.let { f -> AnimatedVisibility((f.mode != null || f.timer != null) && page?.kind == PageKind.GRID, Modifier.align(Alignment.CenterHorizontally), enter = fadeIn() + androidx.compose.animation.scaleIn(Springs.pick(Springs.bouncy()), 0.7f) + androidx.compose.animation.expandVertically(), exit = fadeOut() + androidx.compose.animation.shrinkVertically()) { FocusPill(f, Modifier.padding(top = 6.dp)) { ui.toFocus = true } } }
+                PageDots(pager, ui.pages.size, light, Modifier.align(Alignment.CenterHorizontally).padding(vertical = 8.dp), lead = true)
+                Dock(m, st, act, light, Modifier.padding(horizontal = 14.dp).padding(bottom = 6.dp), frosted = page?.kind != PageKind.GRID)
+                }
             }
-            EdgeFlip(st, pager, m.layout.pages.size, act::addPage)
+            EdgeFlip(st, pager, ui.pages.size, HomeUi.HOME, act::addPage)
             if (s.drawer != DrawerLayout.HOME_ONLY) DrawerSheet(ui, height) { work ->
                 AppDrawer(m, st, act, { ui.openSearch() }, work = work)
             }
@@ -198,13 +223,13 @@ fun LauncherRoot(g: Graph, ui: HomeUi, act: MainActivity) {
             ReturnLayer(m, ui)
 
             Overlay(ui.layer == Layer.SEARCH) { SearchScreen(m, ui.query, { q -> g.search.search(q, s, m.hidden, m.usage) }, onOpen = { r, b -> when (val t = r.target) {
-                is Target.App -> { ui.layer = Layer.NONE; act.launch(t.app, b) }; is Target.Shortcut -> { ui.layer = Layer.NONE; g.apps.launchShortcut(t.pkg, t.id, t.app.userHandle, null, null) }
+                is Target.App -> { ui.layer = Layer.NONE; act.launch(t.app, b) }; is Target.Shortcut -> { ui.layer = Layer.NONE; act.shortcut(t.pkg, t.id, t.app.userHandle, Rect.Zero) }
                 is Target.Open -> if (ctx.open(t.intent)) ui.layer = Layer.NONE
                 is Target.Copy -> { ctx.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Result", t.text)); if (Build.VERSION.SDK_INT < 33) ctx.toast("Copied.") }; is Target.Launcher -> { ui.layer = Layer.NONE; act.settings(t.route) } } },
                 onApp = { a, b -> ui.layer = Layer.NONE; act.launch(a, b) }, onCall = { ctx.open(ActionIntents.dial(it)) }, onAction = { a -> ui.layer = Layer.NONE; ctx.toast(runner(act, g, ui).run(a)) }, onAsk = { ui.openAssistant(question = it) }, onClose = { ui.layer = Layer.NONE }) }
             Overlay(ui.layer == Layer.ASSISTANT) { val session = remember { AssistantSession(g, scope, runner(act, g, ui)).also { x -> ui.firstQuestion?.let(x::ask) } }; AssistantSheet(session, s.clipboardChips, ui.voice) { ui.layer = Layer.NONE } }
-            Overlay(ui.layer == Layer.MENU) { HomeMenu(s.layoutLocked, { act.settings("wallpaper") }, { ui.layer = Layer.WIDGETS }, { ui.layer = Layer.PAGES }, { act.settings() }, { g.scope.launch { g.settings.update { it.copy(layoutLocked = !it.layoutLocked) } } }, { ui.layer = Layer.NONE }) }
-            Overlay(ui.layer == Layer.PAGES) { PageEditor(m, page?.id, act::addPage, act::deletePage, act::movePage, { i -> ui.layer = Layer.NONE; scope.launch { pager.animateScrollToPage(i) } }, { ui.layer = Layer.NONE }) }
+            Overlay(ui.layer == Layer.MENU) { HomeMenu(s.layoutLocked, m.lockedBy, { act.settings("wallpaper") }, { ui.layer = Layer.WIDGETS }, { ui.layer = Layer.PAGES }, { act.settings() }, { g.scope.launch { g.settings.update { it.copy(layoutLocked = !it.layoutLocked) } } }, { ui.layer = Layer.NONE }) }
+            Overlay(ui.layer == Layer.PAGES) { PageEditor(m, page?.id, act::addPage, act::deletePage, act::movePage, { i -> ui.layer = Layer.NONE; scope.launch { pager.animateScrollToPage(i + HomeUi.HOME) } }, { ui.layer = Layer.NONE }) }
             Overlay(ui.layer == Layer.WIDGETS) { WidgetPicker(g.widgets, m, st, act.cell(), { i, sp -> ui.layer = Layer.NONE; act.pickWidget(i, sp) }, { ui.layer = Layer.NONE }) }
             Overlay(ui.layer == Layer.TASKS) { val tasks by g.tasks.all.collectAsState(emptyList()); val ask = rememberAsk(); TasksSheet(g.tasks, tasks, { if (!Accesses.reminders.granted(ctx)) ask(Accesses.reminders) }) { ui.layer = Layer.NONE } }
         }
@@ -256,6 +281,7 @@ private fun ReturnLayer(m: HomeModel, ui: HomeUi) {
 private fun SmartPage(g: Graph, ui: HomeUi, act: MainActivity, m: HomeModel, now: LocalDateTime, light: Boolean) {
     val ctx = LocalContext.current; val s = m.settings
     val weather by g.weather.state.collectAsStateWithLifecycle(); val progress by g.flow.collectAsState(); val tasks by g.tasks.all.collectAsStateWithLifecycle(emptyList())
+    val focus by g.focus.state.collectAsStateWithLifecycle()
     val device by remember { DeviceSignals.flow(ctx) }.collectAsStateWithLifecycle(DeviceContext())
     var asked by remember { mutableIntStateOf(0) }; val allowed = remember(asked, ui.resumes) { CalendarReader.allowed(ctx) }
     // Calendar is read when home comes back and every five minutes while it is visible.
@@ -263,7 +289,8 @@ private fun SmartPage(g: Graph, ui: HomeUi, act: MainActivity, m: HomeModel, now
     val ask = rememberAsk { asked++ }
     val w = weather?.takeIf { s.weatherEnabled && System.currentTimeMillis() - it.fetchedAt < 6 * 3600_000 }
     val card = remember(now, s, progress, tasks, w, events) { DailyFlow.card(now, s, progress, tasks, w, events) }
-    val model = SmartModel(now, DateFormat.is24HourFormat(ctx), w, events, allowed, card, device, tasks.count { it.state == TaskState.OPEN }, s, s.weatherLat != null || Accesses.location.granted(ctx))
+    val alarm = remember(now, ui.resumes) { ctx.getSystemService(android.app.AlarmManager::class.java).nextAlarmClock?.triggerTime?.takeIf { it - System.currentTimeMillis() < 24 * 3600_000 } }
+    val model = SmartModel(now, DateFormat.is24HourFormat(ctx), w, events, allowed, card, device, tasks.count { it.state == TaskState.OPEN }, s, s.weatherLat != null || Accesses.location.granted(ctx), focus = focus, nextAlarm = alarm)
     val actions = remember(ask, s) { object : SmartActions {
         override fun clock() { ctx.open(Intent(AlarmClock.ACTION_SHOW_ALARMS), "No clock app found.") }
         override fun weather() = act.settings("weather")
@@ -278,6 +305,8 @@ private fun SmartPage(g: Graph, ui: HomeUi, act: MainActivity, m: HomeModel, now
         override fun flowNext(c: FlowCard) = g.setFlow(DailyFlow.advance(g.flow.value, c, LocalDate.now()))
         override fun taskDone(t: TaskEntity) { g.scope.launch { g.tasks.done(t.id) } }
         override fun taskLater(t: TaskEntity) { g.scope.launch { g.tasks.later(t.id, DailyFlow.later(LocalDateTime.now(), s)) } }
+        override fun focus() { ui.toFocus = true }
+        override fun focusPause(on: Boolean) { g.scope.launch { g.focus.pause(on) } }
         override fun taskSkip(t: TaskEntity) { g.scope.launch { g.tasks.skip(t.id) } }
     } }
     SmartHome(model, actions, light && !LocalUx.current.dark)

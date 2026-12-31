@@ -56,6 +56,9 @@ object Glyphs {
     val Exchange by lazy { v("exchange", line = "M4,8.500H19L15,4.500M20,15.500H5L9,19.500") }
     val Globe by lazy { v("globe", line = "M12,3.500a8.500,8.500 0 1,0 0.010,0zM3.500,12H20.500M12,3.500c3,2.500 3.500,5.500 3.500,8.500s-0.500,6 -3.500,8.500c-3,-2.500 -3.500,-5.500 -3.500,-8.500s0.500,-6 3.500,-8.500") }
     val Spark by lazy { v("spark", fill = "M12,2.500c0.900,5.600 3.900,8.600 9.500,9.500c-5.600,0.900 -8.600,3.900 -9.500,9.500c-0.900,-5.600 -3.900,-8.600 -9.500,-9.500c5.600,-0.900 8.600,-3.900 9.500,-9.500z") }
+    val Cloud by lazy { v("cloud", line = "M7.500,18.500a4,4 0 0,1 -0.300,-8a5.200,5.200 0 0,1 10,1.200a3.500,3.500 0 0,1 -0.700,6.800z") }
+    val Shield by lazy { v("shield", line = "M12,3L19.500,5.800V11.500c0,4.600 -3,7.900 -7.500,9.500c-4.500,-1.600 -7.500,-4.900 -7.500,-9.500V5.800zM12,8.500V15.500M8.500,12H15.500") }
+    val Ticket by lazy { v("ticket", line = "M4,6H20V10a2,2 0 0,0 0,4V18H4V14a2,2 0 0,0 0,-4zM14,6V8.500M14,10.800V13.200M14,15.500V18") }
     val Bolt by lazy { v("bolt", fill = "M13.500,2.500L5,13.500H11L10,21.500L19,10H12.800z") }
     val Headphones by lazy { v("headphones", line = "M4.500,15V12a7.500,7.500 0 0,1 15,0V15M4.500,14.500H7.500V19.500H6a1.500,1.500 0 0,1 -1.500,-1.500zM19.500,14.500H16.500V19.500H18a1.500,1.500 0 0,0 1.500,-1.500z") }
     val Sun by lazy { v("sun", line = "M12,8a4,4 0 1,0 0.010,0zM12,2.500V4.500M12,19.500V21.500M2.500,12H4.500M19.500,12H21.500M5.300,5.300L6.700,6.700M17.300,17.300L18.700,18.700M18.700,5.300L17.300,6.700M6.700,17.300L5.300,18.700") }
@@ -72,7 +75,21 @@ object Glyphs {
 
     val Plane by lazy { v("plane", fill = "M21.500,12c0,-0.800 -0.900,-1.500 -2,-1.500h-4.600L10,3H8.200l2.300,7.500H6.300L4.700,8.500H3.200L4.300,12l-1.100,3.500h1.500l1.600,-2h4.200L8.200,21H10l4.900,-7.500h4.600c1.100,0 2,-0.700 2,-1.500z") }
 
-    val all by lazy { listOf(Search, Mic, Send, Close, Back, Forward, Check, Plus, Settings, Image, Widgets, Pages, Info, Trash, Edit, Select, Remove, Lock, Phone, Mail, Link, Pin, Calendar, Clock, Alarm, Timer, Bell,
+    val Pause by lazy { v("pause", line = "M9,6V18M15,6V18", w = 3f) }
+    val Play by lazy { v("play", fill = "M8,5.200c0,-0.800 0.900,-1.300 1.600,-0.900l10.300,6.800c0.700,0.400 0.700,1.400 0,1.800L9.600,19.700c-0.700,0.400 -1.600,-0.100 -1.600,-0.900z") }
+    val Skip by lazy { v("skip", fill = "M5,6c0,-0.700 0.800,-1.200 1.400,-0.800l8.600,6c0.500,0.400 0.500,1.200 0,1.600l-8.600,6c-0.600,0.400 -1.400,0 -1.400,-0.800z", line = "M18.500,6V18", w = 2.4f) }
+    val Stop by lazy { v("stop", fill = "M8,6H16a2,2 0 0,1 2,2V16a2,2 0 0,1 -2,2H8a2,2 0 0,1 -2,-2V8a2,2 0 0,1 2,-2z") }
+    val Torch by lazy { v("torch", line = "M8,3.500H16V7L14,10V20.500H10V10L8,7zM12,13V15") }
+    val Volume by lazy { v("volume", fill = "M4,9.500H7.500L12,5.500V18.500L7.500,14.500H4z", line = "M15.500,9a4.500,4.500 0 0,1 0,6M18,6.500a8,8 0 0,1 0,11") }
+    val Focus by lazy { v("focus", line = "M12,4a8,8 0 1,0 0.010,0zM12,9a3,3 0 1,0 0.010,0z") }
+    val Hourglass by lazy { v("hourglass", line = "M7,3.500H17M7,20.500H17M8,3.500c0,4 1.500,6 4,8.500c2.500,-2.500 4,-4.500 4,-8.500M8,20.500c0,-4 1.500,-6 4,-8.500c2.500,2.500 4,4.500 4,8.500") }
+    val Heart by lazy { v("heart", line = "M12,19.500c-5,-3.700 -8,-6.500 -8,-10a4.200,4.200 0 0,1 8,-2a4.200,4.200 0 0,1 8,2c0,3.500 -3,6.300 -8,10z") }
+
+    /** Pictures for a focus mode, by the name that is saved with it. */
+    val forModes by lazy { listOf(Work, Edit, Contact, File, Moon, Spark, Focus, Heart, Bolt, Headphones, Sun, Plane, Image, Calculator) }
+    fun mode(name: String) = forModes.firstOrNull { it.name == name } ?: Spark
+
+    val all by lazy { listOf(Cloud, Shield, Ticket, Pause, Play, Skip, Stop, Torch, Volume, Focus, Hourglass, Heart, Search, Mic, Send, Close, Back, Forward, Check, Plus, Settings, Image, Widgets, Pages, Info, Trash, Edit, Select, Remove, Lock, Phone, Mail, Link, Pin, Calendar, Clock, Alarm, Timer, Bell,
         Contact, File, Message, Calculator, Exchange, Globe, Spark, Bolt, Headphones, Sun, Moon, Work, Eye, Folder, Apps, Download, Shortcut, Copy, Hand, More, Plane) }
 }
 

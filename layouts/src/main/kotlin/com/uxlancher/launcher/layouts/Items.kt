@@ -114,7 +114,7 @@ fun ItemLabel(text: String, size: Float, light: Boolean, modifier: Modifier = Mo
 fun IconWithLabel(app: AppInfo?, label: String, size: Dp, showLabel: Boolean, labelSize: Float, light: Boolean, badge: Int, modifier: Modifier = Modifier, selected: Boolean? = null, mono: Boolean = false, shortcut: ItemEntity? = null, image: ImageBitmap? = null) {
     Column(modifier, Arrangement.Center, Alignment.CenterHorizontally) {
         Box {
-            if (mono) Box(Modifier.size(size).clip(CircleShape).background(LocalUx.current.pill.copy(alpha = if (LocalUx.current.dark) 0.16f else 0.14f)), Alignment.Center) { AppIcon(app, size, mono = true) }
+            if (mono) Box(Modifier.size(size).clip(CircleShape).background(LocalUx.current.pill.copy(alpha = if (LocalUx.current.dark) 0.18f else 0.26f)).border(1.dp, Color.White.copy(alpha = if (LocalUx.current.dark) 0.18f else 0.5f), CircleShape), Alignment.Center) { AppIcon(app, size, mono = true) }
             else if (image != null) Image(image, null, Modifier.size(size).clip(CircleShape).background(Color.White))
             else AppIcon(app, size)
             if (shortcut != null && !mono) Box(Modifier.align(Alignment.BottomEnd).size(size * 0.38f).clip(CircleShape).background(Color.White), Alignment.Center) { if (image != null) AppIcon(app, size * 0.32f) else Glyph(Glyphs.Shortcut, null, size = size * 0.26f, tint = Color(0xFF0B0D12)) }

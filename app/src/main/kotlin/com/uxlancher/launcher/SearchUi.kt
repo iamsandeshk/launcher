@@ -42,7 +42,7 @@ fun SearchScreen(m: HomeModel, start: String, find: (String) -> kotlinx.coroutin
     androidx.activity.compose.BackHandler(onBack = onClose)
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     fun best() { action?.let { onAction(it); return }; sections.firstOrNull { it.kind == SectionKind.APPS }?.results?.firstOrNull()?.let { onOpen(it, Rect.Zero); return }; sections.firstOrNull { it.kind != SectionKind.ANSWER }?.results?.firstOrNull()?.let { onOpen(it, Rect.Zero) } }
-    Column(Modifier.fillMaxSize().background(ux.drawer).statusBarsPadding().imePadding().semantics { paneTitle = "Search" }) {
+    Column(Modifier.fillMaxSize().frostScreen().statusBarsPadding().imePadding().semantics { paneTitle = "Search" }) {
         Row(Modifier.padding(start = 4.dp, end = 12.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) { RoundButton(Glyphs.Back, "Close search", onClick = onClose); SearchField(q, "Search or ask", focus = focus, onDone = ::best) { q = it } }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (q.isBlank()) {
@@ -58,7 +58,7 @@ fun SearchScreen(m: HomeModel, start: String, find: (String) -> kotlinx.coroutin
     }
 }
 
-@Composable private fun Card(content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(LocalUx.current.drawerField), content = content)
+@Composable private fun Card(content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(frostCard()), content = content)
 @Composable private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) = Column { Text(title, Modifier.padding(start = 10.dp, bottom = 4.dp).semantics { heading() }, color = LocalUx.current.inkSoft, style = MaterialTheme.typography.labelLarge); Card(content) }
 
 @Composable

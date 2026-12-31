@@ -15,7 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-interface LauncherAppContext { val tasks: TaskRepository }
+interface LauncherAppContext { val tasks: TaskRepository; val focus: FocusRepository }
 
 class TaskRepository(private val context: Context, private val dao: TaskDao, private val now: () -> Long = System::currentTimeMillis) {
     val all = dao.all()
