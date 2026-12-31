@@ -4,7 +4,7 @@ How each item was checked:
 
 - **T**: an automated test passes
 - **S**: drawn in a UI test and looked at
-- **E**: used on an Android 14 emulator with the release build
+- **E**: used on an Android 14 emulator with the release build (the last rounds of 1.1 with a debug build of the same code)
 - **B**: built, but its result was **not seen running**. These are repeated in [LIMITS.md](LIMITS.md#not-tested-here)
 
 ## Builds
@@ -73,6 +73,38 @@ How each item was checked:
 | Open from the icon | B |
 | Return into the icon | B |
 | 120 Hz | B |
+
+## Focus (1.1)
+| Feature | Checked |
+| --- | --- |
+| Start and end a focus from the panel; wallpaper follows it | T S E |
+| Hidden apps; categories with exceptions; phone, clock and Settings always stay | T S E |
+| Own pages and dock; the usual pages are never touched | T |
+| Locks: wait, sentence, screen lock, until the end | T S (wait, sentence), screen lock B |
+| Do Not Disturb on, and back to what it was | T E |
+| Timer with rounds, breaks, pause and skip; right after a long gap | T S |
+| Running notification with a clock | E, its buttons B |
+| A running focus survives an update and a hard restart | E |
+| Schedules, over midnight and a clock change | T |
+| Goal from a task, done from the panel | T S |
+| Seven days and streak | T E |
+| Assistant: "start work focus", "focus for 25 minutes", "end focus", "note that …" | T |
+| Quick note, dark theme, media volume | Note: T; others B |
+| Torch, quick settings tile, photo wallpaper per focus | B |
+| Backup with focus modes, their pages, limits and note; 1.0 backups still restore | T |
+| Update from 1.0.0 keeps the layout | E |
+
+## App limits and locks (1.1)
+| Feature | Checked |
+| --- | --- |
+| Order of rules, extra minutes, strict | T S E |
+| Block screen on opening from Home | T S |
+| `full`: app opened outside the launcher is closed | E |
+| "5 more min" opens it for that time | T E |
+| Screen time from Android's usage records | T E |
+| Daily limit reached | Time running out while the app is in front: E (with extra minutes, same code). Opening it after the daily limit: E |
+| Pause before opening; screen lock on an app | T S (screens), screen lock prompt B |
+| `play`: notification when time is up | B |
 
 ## Search
 | Feature | Checked |

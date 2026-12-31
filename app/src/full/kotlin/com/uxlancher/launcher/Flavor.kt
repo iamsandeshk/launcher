@@ -43,7 +43,7 @@ object Flavor {
 }
 
 class GestureService : AccessibilityService() {
-    override fun onServiceConnected() { current = this; listen() }
+    override fun onServiceConnected() { current = this; listen(); graph.enforcer.connected() }
     /** Asks for window changes only while a rule needs them. */
     private fun listen() { serviceInfo = serviceInfo?.apply { eventTypes = if (wanted) AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED else 0 } ?: return }
     override fun onUnbind(intent: Intent?): Boolean { current = null; return super.onUnbind(intent) }

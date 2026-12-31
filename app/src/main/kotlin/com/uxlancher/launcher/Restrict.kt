@@ -41,6 +41,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -60,7 +61,9 @@ class Enforcer(private val app: Application, private val g: Graph) {
     fun canRestrict(pkg: String) = pkg !in never
     private val unlocked = HashSet<String>(); private var last: String? = null; private var watch: Job? = null
 
-    fun start() { g.scope.launch { g.focus.state.filterNotNull().map { s -> s.rules.isNotEmpty() || s.modes.any { it.filter != AppFilter.ALL } && s.session != null }.distinctUntilChanged().collect(Flavor::watch) } }
+    fun start() { g.scope.launch { g.focus.state.filterNotNull().map { s -> s.rules.isNotEmpty() || s.modes.any { it.filter != AppFilter.ALL } && s.session != null }.distinctUntilChanged().collect(Flavor::watch) }
+        // A focus that starts by itself, or a changed rule, also holds for the app that is open right now.
+        g.scope.launch { g.focus.state.filterNotNull().map { s -> Triple(s.limiting, s.rules, s.passes) }.distinctUntilChanged().collect { if (Flavor.enforcing()) last?.let { front(it, false) } } } }
 
     fun info(key: String) = g.home.value?.apps?.get(key)
     suspend fun gate(a: AppInfo, fromFront: Boolean = false): Gate? {
@@ -92,12 +95,19 @@ class Enforcer(private val app: Application, private val g: Graph) {
         }
     }
 
+    /** The service was just turned on or restarted: nothing has told it yet which app is open. */
+    fun connected() { g.scope.launch { g.screenTime.today(0)?.front?.let { if (last == null && it != app.packageName) front(it, false) } } }
+
     /** Another app came to the front. Only called while the user has the service on and a rule is in use. */
     fun front(pkg: String, own: Boolean) {
-        if (pkg == "com.android.systemui" || pkg in keyboards() || own) return
+        if (pkg == "com.android.systemui" || pkg in keyboards()) return
+        if (own) { last = null; return }
         if (pkg != last) { unlocked.removeAll { it != pkg }; watch?.cancel(); last = pkg }
-        val a = g.home.value?.apps?.values?.firstOrNull { it.key.pkg == pkg && !it.isWork } ?: return
-        g.scope.launch { if (gate(a, true) != null) { if (last == pkg) show(a) } else opened(a) }
+        g.scope.launch {
+            // Right after a start, the list of apps may still be loading.
+            val a = g.home.filterNotNull().first().apps.values.firstOrNull { it.key.pkg == pkg && !it.isWork } ?: return@launch
+            if (gate(a, true) != null) { if (last == pkg) show(a) } else if (last == pkg) opened(a)
+        }
     }
     private fun show(a: AppInfo) { val i = BlockActivity.intent(app, a.key.toString(), null); (Flavor.context() ?: app).startActivity(i) }
 }
