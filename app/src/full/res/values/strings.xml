@@ -1,0 +1,4 @@
+<resources>
+    <string name="service_name">UX Launcher gestures</string>
+    <string name="service_text">Lets your gestures open notifications, quick settings and recent apps, and lock the screen. It cannot read your screen.</string>
+</resources>
